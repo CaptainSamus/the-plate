@@ -48,6 +48,8 @@ export function Today() {
         </div>
       </section>
 
+      <a className="bowl-cta" href="#/bowls"><span><b>Build a bowl</b> · base, protein, toppings, sauce, with macros and cost</span><span aria-hidden="true">→</span></a>
+
       {SLOTS.map((slot) => {
         const list = dayMeals.filter((m) => m.slot === slot)
         const slotTotal = sum(list)

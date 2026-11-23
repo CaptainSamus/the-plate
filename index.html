@@ -11,6 +11,15 @@
     <meta name="apple-mobile-web-app-title" content="The Plate" />
     <meta name="description" content="A calorie counter, food log, and a book of meals you love." />
     <title>The Plate</title>
+    <script>
+      // Apply the saved light/dark choice before the page paints, so it never flashes the wrong theme.
+      try {
+        var t = localStorage.getItem('plate:theme')
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+        var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#151412')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

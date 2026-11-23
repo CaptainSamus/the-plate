@@ -141,6 +141,9 @@ export function EntrySheet(props: Props) {
           <h2>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </header>
+        {isMeal && !existing && !draft.name && (
+          <a className="bowl-link" href="#/bowls" onClick={onClose}>Making a bowl? Build it in the <b>Bowl Builder</b> and the macros and cost add themselves up →</a>
+        )}
 
         {showBookPicker && (
           <div className="field">

@@ -6,7 +6,8 @@ import type { Idea } from '../types'
 import { compressImage } from '../lib/image'
 import { importRecipe, tidyIdea } from '../lib/importer'
 import type { ImportResult, TidyResult } from '../lib/importer'
-import { remapCosts } from '../lib/cost'
+import { alignCosts, money, remapCosts, summarize } from '../lib/cost'
+import { BUDGET_RECIPES } from '../data/budgetRecipes'
 import { CostPanel } from '../components/CostPanel'
 import type { UI } from '../ui'
 import { uid } from '../lib/nutrition'
@@ -237,6 +238,10 @@ export function Ideas() {
         }}
       />
 
+      <a className="budget-cta" href="#/budget">
+        <span><b>Need cheap meal ideas?</b> Browse {BUDGET_RECIPES.length} Budget Recipes priced per ingredient →</span>
+      </a>
+
       <div className="toolbar">
         <div className="seg small">
           {(['all', 'todo', 'made'] as Filter[]).map((f) => (
@@ -266,18 +271,24 @@ export function Ideas() {
       )}
 
       <div className="clip-grid">
-        {list.map((i) => (
-          <a key={i.id} href={`#/ideas/${i.id}`} className="clip-card">
-            <div className="clip-photo-wrap">
-              <Photo src={i.image} name={i.title} className="clip-photo" cover />
-              {i.made && <span className="stamp">Made it</span>}
-              {i.incomplete && !i.made && <span className="stamp warn">Needs recipe</span>}
-            </div>
-            <span className="kicker">{i.source || 'My idea'}{i.author ? ` · ${i.author}` : ''}</span>
-            <h3 className="book-title">{i.title}</h3>
-            {hasMacros(i) && <MacroLine m={macrosOf(i)} />}
-          </a>
-        ))}
+        {list.map((i) => {
+          const sum = summarize(i)
+          return (
+            <a key={i.id} href={`#/ideas/${i.id}`} className="clip-card">
+              <div className="clip-photo-wrap">
+                <Photo src={i.image} name={i.title} className="clip-photo" cover />
+                {sum.perServing !== undefined && sum.priced > 0 && (
+                  <span className="stamp price">{money(sum.perServing)} / serv</span>
+                )}
+                {i.made && <span className="stamp">Made it</span>}
+                {i.incomplete && !i.made && <span className="stamp warn">Needs recipe</span>}
+              </div>
+              <span className="kicker">{i.source || 'My idea'}{i.author ? ` · ${i.author}` : ''}</span>
+              <h3 className="book-title">{i.title}</h3>
+              {hasMacros(i) && <MacroLine m={macrosOf(i)} />}
+            </a>
+          )
+        })}
       </div>
     </div>
   )
@@ -329,6 +340,8 @@ export function IdeaPage({ id }: { id: string }) {
     setTidying(false)
   }
   const messy = looksMessy(idea)
+  const costSum = summarize(idea)
+  const alignedCosts = alignCosts(idea.ingredients, idea.costs)
 
   const madeIt = () => {
     saveIdea({ ...idea, made: true })
@@ -350,6 +363,13 @@ export function IdeaPage({ id }: { id: string }) {
           <span className="kicker">{idea.source || 'My idea'}{idea.author ? ` · ${idea.author}` : ''}</span>
           <h1 className="display spread-title">{idea.title}</h1>
           {idea.summary && <p className="idea-summary">{idea.summary}</p>}
+          {costSum.priced > 0 && costSum.perServing !== undefined && (
+            <div className="bb-cost-pill inline">
+              <strong>{money(costSum.batch)}</strong> <span>recipe</span>
+              <span className="bb-slash">/</span>
+              <strong>{money(costSum.perServing)}</strong> <span>serving</span>
+            </div>
+          )}
           {idea.url && (
             <a className="source-link" href={idea.url} target="_blank" rel="noreferrer"><IconLink /> Open the original post</a>
           )}
@@ -421,20 +441,25 @@ export function IdeaPage({ id }: { id: string }) {
           {idea.ingredients.length > 0 && (
             <section>
               <h2 className="section-title">Ingredients</h2>
-              <ul className="ingredients">
-                {idea.ingredients.map((ing, n) => (
-                  <li key={n} className={checked.has(n) ? 'done' : ''}>
-                    <label>
-                      <input type="checkbox" checked={checked.has(n)} onChange={() => {
-                        const next = new Set(checked)
-                        if (next.has(n)) next.delete(n)
-                        else next.add(n)
-                        setChecked(next)
-                      }} />
-                      <span>{ing}</span>
-                    </label>
-                  </li>
-                ))}
+              <ul className="ingredients bb-ing-list">
+                {idea.ingredients.map((ing, n) => {
+                  const c = alignedCosts[n]
+                  const used = c?.price !== undefined ? Math.round(c.price * (c.share ?? 1) * 100) / 100 : undefined
+                  return (
+                    <li key={n} className={checked.has(n) ? 'done' : ''}>
+                      <label>
+                        <input type="checkbox" checked={checked.has(n)} onChange={() => {
+                          const next = new Set(checked)
+                          if (next.has(n)) next.delete(n)
+                          else next.add(n)
+                          setChecked(next)
+                        }} />
+                        <span className="bb-ing-text">{ing}</span>
+                        {used !== undefined && <span className="bb-ing-cost">{money(used)}</span>}
+                      </label>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           )}

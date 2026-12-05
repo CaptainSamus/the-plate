@@ -10,6 +10,7 @@ import { Menus } from './screens/Menus'
 import { Settings } from './screens/Settings'
 import { Prices } from './screens/Prices'
 import { Bowls } from './screens/Bowls'
+import { BudgetRecipePage, BudgetRecipes } from './screens/Budget'
 import { IdeaPage, IdeaSheet, Ideas, SHARE_KEY } from './screens/Ideas'
 import { firstUrl } from './lib/importer'
 import { dayOfYear, todayISO } from './lib/nutrition'
@@ -28,14 +29,15 @@ const NAV = [
   { id: 'today', label: 'Today', icon: <IconToday /> },
   { id: 'book', label: 'Book', icon: <IconBook /> },
   { id: 'ideas', label: 'Clippings', icon: <IconClip /> },
+  { id: 'budget', label: 'Budget', icon: null },
   { id: 'bowls', label: 'Bowls', icon: null },
   { id: 'menus', label: 'Lean List', icon: <IconList /> },
   { id: 'prices', label: 'My Prices', icon: null },
   { id: 'settings', label: 'Settings', icon: <IconSettings /> },
 ]
 // The phone tab bar has room for four tabs around the + button; Settings moves to the header
-// and My Prices is reached from Clippings and each recipe's cost section.
-const TABS = NAV.filter((n) => n.id !== 'settings' && n.id !== 'prices' && n.id !== 'bowls')
+// and Budget / My Prices are reached from Clippings and each recipe's cost section.
+const TABS = NAV.filter((n) => n.id !== 'settings' && n.id !== 'prices' && n.id !== 'bowls' && n.id !== 'budget')
 
 /** Android "Share to The Plate": the link arrives as ?share_url / ?share_text. */
 function captureSharedLink() {
@@ -108,6 +110,8 @@ function Shell() {
   else if (section === 'book') screen = <Book />
   else if (section === 'ideas' && sub) screen = <IdeaPage id={sub} />
   else if (section === 'ideas') screen = <Ideas />
+  else if (section === 'budget' && sub) screen = <BudgetRecipePage id={sub} />
+  else if (section === 'budget') screen = <BudgetRecipes />
   else if (section === 'menus') screen = <Menus key={sub ?? 'lean'} mode={sub === 'cheap' ? 'cheap' : sub === 'saved' ? 'saved' : 'lean'} />
   else if (section === 'settings') screen = <Settings />
   else if (section === 'prices') screen = <Prices key={sub ?? 'list'} tab={sub === 'sandwich' ? 'sandwich' : 'list'} />

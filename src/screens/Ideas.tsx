@@ -238,7 +238,7 @@ export function Ideas() {
         }}
       />
 
-      <a className="budget-cta" href="#/budget">
+      <a className="budget-cta" href="#/recipes">
         <span><b>Need cheap meal ideas?</b> Browse {BUDGET_RECIPES.length} Budget Recipes priced per ingredient →</span>
       </a>
 

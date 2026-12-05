@@ -14,7 +14,7 @@ import { BudgetRecipePage, BudgetRecipes } from './screens/Budget'
 import { IdeaPage, IdeaSheet, Ideas, SHARE_KEY } from './screens/Ideas'
 import { firstUrl } from './lib/importer'
 import { dayOfYear, todayISO } from './lib/nutrition'
-import { IconBook, IconClip, IconGear, IconList, IconMoon, IconSettings, IconSun, IconToday } from './components/icons'
+import { IconBook, IconClip, IconGear, IconList, IconMoon, IconRecipes, IconSettings, IconSun, IconToday } from './components/icons'
 import { useTheme } from './lib/theme'
 import { AuthCtx, accountsEnabled, useAuth, useAuthState } from './lib/supabase'
 import { SignIn } from './screens/SignIn'
@@ -27,17 +27,17 @@ type SheetState =
 
 const NAV = [
   { id: 'today', label: 'Today', icon: <IconToday /> },
+  { id: 'recipes', label: 'Recipes', icon: <IconRecipes /> },
   { id: 'book', label: 'Book', icon: <IconBook /> },
   { id: 'ideas', label: 'Clippings', icon: <IconClip /> },
-  { id: 'budget', label: 'Budget', icon: null },
   { id: 'bowls', label: 'Bowls', icon: null },
   { id: 'menus', label: 'Lean List', icon: <IconList /> },
   { id: 'prices', label: 'My Prices', icon: null },
   { id: 'settings', label: 'Settings', icon: <IconSettings /> },
 ]
-// The phone tab bar has room for four tabs around the + button; Settings moves to the header
-// and Budget / My Prices are reached from Clippings and each recipe's cost section.
-const TABS = NAV.filter((n) => n.id !== 'settings' && n.id !== 'prices' && n.id !== 'bowls' && n.id !== 'budget')
+// Phone tab bar: Today, Recipes, +, Book, Clippings, Lean List.
+// Settings moves to the header; Bowls & My Prices are linked from Today / Clippings.
+const TABS = NAV.filter((n) => n.id !== 'settings' && n.id !== 'prices' && n.id !== 'bowls')
 
 /** Android "Share to The Plate": the link arrives as ?share_url / ?share_text. */
 function captureSharedLink() {
@@ -110,8 +110,8 @@ function Shell() {
   else if (section === 'book') screen = <Book />
   else if (section === 'ideas' && sub) screen = <IdeaPage id={sub} />
   else if (section === 'ideas') screen = <Ideas />
-  else if (section === 'budget' && sub) screen = <BudgetRecipePage id={sub} />
-  else if (section === 'budget') screen = <BudgetRecipes />
+  else if ((section === 'recipes' || section === 'budget') && sub) screen = <BudgetRecipePage id={sub} />
+  else if (section === 'recipes' || section === 'budget') screen = <BudgetRecipes />
   else if (section === 'menus') screen = <Menus key={sub ?? 'lean'} mode={sub === 'cheap' ? 'cheap' : sub === 'saved' ? 'saved' : 'lean'} />
   else if (section === 'settings') screen = <Settings />
   else if (section === 'prices') screen = <Prices key={sub ?? 'list'} tab={sub === 'sandwich' ? 'sandwich' : 'list'} />
@@ -132,7 +132,7 @@ function Shell() {
           <a href="#/settings" className={'header-gear' + (section === 'settings' ? ' active' : '')} aria-label="Settings"><IconGear /></a>
           <nav className="topnav">
             {NAV.map((n) => (
-              <a key={n.id} href={'#/' + n.id} className={section === n.id ? 'active' : ''}>{n.label}</a>
+              <a key={n.id} href={'#/' + n.id} className={section === n.id || (n.id === 'recipes' && section === 'budget') ? 'active' : ''}>{n.label}</a>
             ))}
             <button className="btn primary small" onClick={() => ui.openLog()}>+ Log a meal</button>
           </nav>
@@ -143,13 +143,13 @@ function Shell() {
 
       <nav className="tabbar">
         {TABS.slice(0, 2).map((n) => (
-          <a key={n.id} href={'#/' + n.id} className={section === n.id ? 'active' : ''}>
+          <a key={n.id} href={'#/' + n.id} className={section === n.id || (n.id === 'recipes' && section === 'budget') ? 'active' : ''}>
             <span className="tab-icon">{n.icon}</span>{n.label}
           </a>
         ))}
         <button className="fab" onClick={() => ui.openLog()} aria-label="Log a meal">+</button>
         {TABS.slice(2).map((n) => (
-          <a key={n.id} href={'#/' + n.id} className={section === n.id ? 'active' : ''}>
+          <a key={n.id} href={'#/' + n.id} className={section === n.id || (n.id === 'recipes' && section === 'budget') ? 'active' : ''}>
             <span className="tab-icon">{n.icon}</span>{n.label}
           </a>
         ))}

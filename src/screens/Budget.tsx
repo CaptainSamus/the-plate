@@ -123,7 +123,7 @@ export function BudgetRecipes() {
             const per = recipeServingCost(r)
             const pPerDollar = per > 0 ? r.protein / per : 0
             return (
-              <a key={r.id} href={`#/budget/${r.id}`} className="budget-card">
+              <a key={r.id} href={`#/recipes/${r.id}`} className="budget-card">
                 <div className="bc-price-bar">
                   <span className="bc-serving">{money(per)}<small>/ serving</small></span>
                   <span className="bc-total">{money(total)} recipe</span>
@@ -157,7 +157,7 @@ export function BudgetRecipePage({ id }: { id: string }) {
     return (
       <div className="page center">
         <p className="muted">That recipe wasn’t found.</p>
-        <a className="btn" href="#/budget">Back to Budget Recipes</a>
+        <a className="btn" href="#/recipes">Back to Recipes</a>
       </div>
     )
   }
@@ -215,7 +215,7 @@ export function BudgetRecipePage({ id }: { id: string }) {
 
   return (
     <article className="page budget-detail">
-      <a className="link-btn" href="#/budget">← Budget Recipes</a>
+      <a className="link-btn" href="#/recipes">← Recipes</a>
 
       <header className="bb-card-head">
         <span className="kicker">{recipe.category} · Budget Recipe</span>

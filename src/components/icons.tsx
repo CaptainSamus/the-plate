@@ -9,6 +9,9 @@ export const IconBook = () => (
 export const IconList = () => (
   <svg {...base}><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="M4 6.5h.01M4 12h.01M4 17.5h.01" strokeWidth={2.6} /></svg>
 )
+export const IconRecipes = () => (
+  <svg {...base}><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M8 8.5h8M8 12.5h8M8 16.5h5" /></svg>
+)
 export const IconSettings = () => (
   <svg {...base}><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
 )

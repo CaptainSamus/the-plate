@@ -23,6 +23,7 @@ export const BOWL_INGREDIENTS: BowlIngredient[] = [
   { id: 'chicken', short: 'Chicken', step: 'protein', name: 'Chicken breast', portion: '4 oz raw', calories: 120, protein: 26, carbs: 0, fat: 2, cost: 0.87 },
   { id: 'chicken-strips', short: 'Lemon Pepper Chicken', step: 'protein', name: 'Lemon pepper chicken strips', portion: '3 oz', calories: 140, protein: 23, carbs: 0, fat: 5, cost: 1.87, buy: { search: 'lemon pepper chicken breast strips', oz: 3 } },
   { id: 'beef-93', short: 'Beef', step: 'protein', name: 'Ground beef 93/7', portion: '4 oz raw', calories: 170, protein: 23, carbs: 0, fat: 8, cost: 1.5, buy: { search: 'ground beef', oz: 4 } },
+  { id: 'beef-85', short: 'Beef', step: 'protein', name: 'Ground beef 85/15', portion: '4 oz raw', calories: 240, protein: 21, carbs: 0, fat: 17, cost: 1.35, buy: { search: 'ground beef', oz: 4 } },
   { id: 'turkey', short: 'Turkey', step: 'protein', name: 'Ground turkey 93/7', portion: '4 oz raw', calories: 170, protein: 21, carbs: 0, fat: 9, cost: 1.25, buy: { search: 'ground turkey', oz: 4 } },
   { id: 'steak', short: 'Steak', step: 'protein', name: 'Sirloin steak', portion: '4 oz raw', calories: 160, protein: 24, carbs: 0, fat: 7, cost: 2.25 },
   { id: 'salmon', short: 'Salmon', step: 'protein', name: 'Salmon', portion: '4 oz raw', calories: 230, protein: 23, carbs: 0, fat: 15, cost: 2.5 },

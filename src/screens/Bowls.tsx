@@ -39,6 +39,69 @@ function totals(items: Pick[], book: PricePoint[]) {
 
 const qtyLabel = (q: number) => (q === 0.5 ? '½' : q === 1.5 ? '1½' : q === 2.5 ? '2½' : String(q))
 
+const PROTEIN_COLORS = [
+  'var(--accent)',
+  'var(--sage)',
+  'var(--mustard)',
+  '#5d84a6',
+  '#9c6b8e',
+  '#c47b5a',
+]
+
+function ProteinBreakdown({ items, total }: { items: Pick[]; total: number }) {
+  const parts = items
+    .map(({ ing, qty }) => ({ ing, qty, protein: ing.protein * qty }))
+    .filter((x) => x.protein > 0)
+    .sort((a, b) => b.protein - a.protein)
+
+  if (!parts.length || total <= 0) return null
+
+  const exactTotal = parts.reduce((sum, x) => sum + x.protein, 0)
+  const fmtG = (g: number) => (Number.isInteger(g) ? String(g) : g.toFixed(1))
+
+  return (
+    <div className="bowl-protein" aria-label="Protein breakdown">
+      <div className="bp-head">
+        <span className="kicker">Protein breakdown</span>
+        <span className="bp-total">{total}g total</span>
+      </div>
+      <div className="bp-bar" role="img" aria-label={parts.map((p) => `${p.ing.name} ${fmtG(p.protein)}g`).join(', ')}>
+        {parts.map((p, idx) => {
+          const pct = (p.protein / exactTotal) * 100
+          const color = PROTEIN_COLORS[idx % PROTEIN_COLORS.length]
+          return (
+            <span
+              key={p.ing.id}
+              className="bp-seg"
+              style={{ width: `${pct}%`, background: color }}
+              title={`${p.qty !== 1 ? qtyLabel(p.qty) + '× ' : ''}${p.ing.name}: ${fmtG(p.protein)}g (${Math.round(pct)}%)`}
+            />
+          )
+        })}
+      </div>
+      <ul className="bp-list">
+        {parts.map((p, idx) => {
+          const pct = Math.round((p.protein / exactTotal) * 100)
+          const color = PROTEIN_COLORS[idx % PROTEIN_COLORS.length]
+          return (
+            <li key={p.ing.id}>
+              <span className="bp-dot" style={{ background: color }} />
+              <span className="bp-name">
+                {p.ing.name}
+                {p.qty !== 1 && <small> {qtyLabel(p.qty)}×</small>}
+              </span>
+              <span className="bp-val">
+                <b>{fmtG(p.protein)}g</b>
+                <small>{pct}%</small>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 /** A name for the bowl from what's in it, e.g. "Chicken & Rice Bowl". */
 function autoName(items: Pick[]): string {
   const label = (x: Pick) => x.ing.short ?? x.ing.name
@@ -220,6 +283,7 @@ export function Bowls() {
               <div><dt>Fat</dt><dd>{t.fat}g</dd></div>
               <div className="cost"><dt>Cost</dt><dd>{money(t.cost)}</dd></div>
             </dl>
+            <ProteinBreakdown items={items} total={t.protein} />
             {items.length > 0 && (
               <div className="bowl-meta">
                 <ScoreBadge m={t} />

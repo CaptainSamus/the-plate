@@ -908,6 +908,19 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .bowl-totals dt { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
 .bowl-totals dd { margin: 2px 0 0; font-weight: 700; font-size: 1.05rem; }
 .bowl-totals .cost dd { color: var(--accent); }
+.bowl-protein { display: grid; gap: 8px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.bp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bp-total { font-size: 0.78rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bp-bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--rule); }
+.bp-seg { height: 100%; min-width: 4px; transition: width 0.2s ease; }
+.bp-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.bp-list li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 0.82rem; }
+.bp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.bp-name { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-name small { color: var(--muted); font-weight: 600; }
+.bp-val { display: inline-flex; align-items: baseline; gap: 5px; font-variant-numeric: tabular-nums; }
+.bp-val b { color: var(--ink); font-size: 0.82rem; }
+.bp-val small { color: var(--muted); font-size: 0.72rem; min-width: 2.6em; text-align: right; }
 .bowl-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bowl-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .bowl-mini { display: none; }

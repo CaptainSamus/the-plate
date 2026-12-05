@@ -14,13 +14,66 @@ import { defaultSlot, todayISO, uid } from '../lib/nutrition'
 import { MacroLine, ScoreBadge } from '../components/bits'
 
 type SortKey = 'cheap' | 'value' | 'fast'
-type QuickFilter = 'all' | 'under2' | 'protein' | 'quick'
+type QuickFilter = 'all' | 'try' | 'under2' | 'protein' | 'quick'
+
+function ideaFromBudget(r: BudgetRecipe): Idea {
+  const now = Date.now()
+  return {
+    id: uid(),
+    title: r.title,
+    source: 'Budget Recipes',
+    summary: r.summary,
+    ingredients: r.ingredients.map((x) => x.item),
+    steps: r.steps,
+    servings: r.servings,
+    calories: r.calories,
+    protein: r.protein,
+    carbs: r.carbs,
+    fat: r.fat,
+    tags: [...r.tags, r.category.toLowerCase()],
+    notes: r.tip,
+    costs: r.ingredients.map((x) => ({ ing: x.item, price: x.cost, share: 1, estimated: true })),
+    made: false,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
 
 export function BudgetRecipes() {
+  const { ideas, saveIdea, deleteIdea } = useStore()
+  const ui = useUI()
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<BudgetCategory | ''>('')
   const [quick, setQuick] = useState<QuickFilter>('all')
   const [sort, setSort] = useState<SortKey>('cheap')
+
+  const savedByTitle = useMemo(() => {
+    const map = new Map<string, Idea>()
+    for (const i of ideas) map.set(i.title.toLowerCase(), i)
+    return map
+  }, [ideas])
+
+  const tryCount = useMemo(
+    () => BUDGET_RECIPES.filter((r) => {
+      const hit = savedByTitle.get(r.title.toLowerCase())
+      return !!hit && !hit.made
+    }).length,
+    [savedByTitle],
+  )
+
+  const toggleTry = (r: BudgetRecipe) => {
+    const existing = savedByTitle.get(r.title.toLowerCase())
+    if (existing && !existing.made) {
+      deleteIdea(existing.id)
+      ui.toast(`Removed “${r.title}” from To Try`, { label: 'Undo', run: () => saveIdea(existing) })
+    } else if (existing && existing.made) {
+      saveIdea({ ...existing, made: false })
+      ui.toast(`Marked “${r.title}” as Need to try`)
+    } else {
+      saveIdea(ideaFromBudget(r))
+      ui.toast(`Added “${r.title}” to Need to try!`)
+    }
+  }
 
   const avgServing = useMemo(() => {
     const sum = BUDGET_RECIPES.reduce((s, r) => s + recipeServingCost(r), 0)
@@ -32,6 +85,10 @@ export function BudgetRecipes() {
     return BUDGET_RECIPES
       .filter((r) => !cat || r.category === cat)
       .filter((r) => {
+        if (quick === 'try') {
+          const hit = savedByTitle.get(r.title.toLowerCase())
+          return !!hit && !hit.made
+        }
         if (quick === 'under2') return recipeServingCost(r) <= 2
         if (quick === 'protein') return r.protein >= 30
         if (quick === 'quick') return r.prepMin + r.cookMin <= 30
@@ -54,7 +111,7 @@ export function BudgetRecipes() {
         if (sort === 'fast') return a.prepMin + a.cookMin - (b.prepMin + b.cookMin)
         return recipeServingCost(a) - recipeServingCost(b)
       })
-  }, [q, cat, quick, sort])
+  }, [q, cat, quick, sort, savedByTitle])
 
   return (
     <div className="page budget-page">
@@ -86,6 +143,7 @@ export function BudgetRecipes() {
         {(
           [
             ['all', 'All'],
+            ['try', tryCount ? `Need to try (${tryCount})` : 'Need to try'],
             ['under2', 'Under $2 / serv'],
             ['protein', '30g+ protein'],
             ['quick', '30 min or less'],
@@ -122,22 +180,37 @@ export function BudgetRecipes() {
             const total = recipeTotalCost(r)
             const per = recipeServingCost(r)
             const pPerDollar = per > 0 ? r.protein / per : 0
+            const hit = savedByTitle.get(r.title.toLowerCase())
+            const toTry = !!hit && !hit.made
             return (
-              <a key={r.id} href={`#/recipes/${r.id}`} className="budget-card">
-                <div className="bc-price-bar">
-                  <span className="bc-serving">{money(per)}<small>/ serving</small></span>
-                  <span className="bc-total">{money(total)} recipe</span>
-                </div>
-                <span className="kicker">
-                  {r.category} · {r.prepMin + r.cookMin} min · {r.servings} servings
-                </span>
-                <h3 className="bc-title">{r.title}</h3>
-                <p className="bc-summary">{r.summary}</p>
+              <article key={r.id} className="budget-card">
+                <a href={`#/recipes/${r.id}`} className="bc-link">
+                  <div className="bc-price-bar">
+                    <span className="bc-serving">{money(per)}<small>/ serving</small></span>
+                    <span className="bc-total">{money(total)} recipe</span>
+                  </div>
+                  <span className="kicker">
+                    {r.category} · {r.prepMin + r.cookMin} min · {r.servings} servings
+                  </span>
+                  <h3 className="bc-title">{r.title}</h3>
+                  <p className="bc-summary">{r.summary}</p>
+                </a>
                 <div className="bc-foot">
                   <MacroLine m={r} />
                   <span className="bc-value">{pPerDollar.toFixed(0)}g protein / $</span>
                 </div>
-              </a>
+                <div className="bc-actions">
+                  <button
+                    type="button"
+                    className={'btn small try-btn' + (toTry ? ' on' : ' ghost')}
+                    aria-pressed={toTry}
+                    onClick={() => toggleTry(r)}
+                  >
+                    {toTry ? '✓ Need to try' : '+ Need to try this'}
+                  </button>
+                  <a href={`#/recipes/${r.id}`} className="link-btn small-link">View recipe →</a>
+                </div>
+              </article>
             )
           })}
         </div>
@@ -147,7 +220,7 @@ export function BudgetRecipes() {
 }
 
 export function BudgetRecipePage({ id }: { id: string }) {
-  const { ideas, saveIdea } = useStore()
+  const { ideas, saveIdea, deleteIdea } = useStore()
   const ui = useUI()
   const recipe = BUDGET_RECIPES.find((r) => r.id === id)
   const [scale, setScale] = useState<0.5 | 1 | 2>(1)
@@ -168,6 +241,7 @@ export function BudgetRecipePage({ id }: { id: string }) {
   const scaledServings = Math.max(1, Math.round(recipe.servings * scale * 10) / 10)
   const pPerDollar = perServing > 0 ? recipe.protein / perServing : 0
   const existing = ideas.find((i) => i.title.toLowerCase() === recipe.title.toLowerCase())
+  const toTry = !!existing && !existing.made
 
   const logServing = () => {
     ui.openLog({
@@ -183,34 +257,17 @@ export function BudgetRecipePage({ id }: { id: string }) {
     })
   }
 
-  const saveToClippings = (r: BudgetRecipe) => {
-    if (existing) {
-      go('ideas/' + existing.id)
-      return
+  const toggleNeedToTry = (r: BudgetRecipe) => {
+    if (existing && !existing.made) {
+      deleteIdea(existing.id)
+      ui.toast(`Removed “${r.title}” from Need to try`, { label: 'Undo', run: () => saveIdea(existing) })
+    } else if (existing && existing.made) {
+      saveIdea({ ...existing, made: false })
+      ui.toast(`Marked “${r.title}” as Need to try`)
+    } else {
+      saveIdea(ideaFromBudget(r))
+      ui.toast(`Added “${r.title}” to Need to try!`)
     }
-    const now = Date.now()
-    const idea: Idea = {
-      id: uid(),
-      title: r.title,
-      source: 'Budget Recipes',
-      summary: r.summary,
-      ingredients: r.ingredients.map((x) => x.item),
-      steps: r.steps,
-      servings: r.servings,
-      calories: r.calories,
-      protein: r.protein,
-      carbs: r.carbs,
-      fat: r.fat,
-      tags: [...r.tags, r.category.toLowerCase()],
-      notes: r.tip,
-      costs: r.ingredients.map((x) => ({ ing: x.item, price: x.cost, share: 1, estimated: true })),
-      made: false,
-      createdAt: now,
-      updatedAt: now,
-    }
-    saveIdea(idea)
-    ui.toast('Saved to Clippings — you can customize prices there.')
-    go('ideas/' + idea.id)
   }
 
   return (
@@ -260,9 +317,16 @@ export function BudgetRecipePage({ id }: { id: string }) {
 
         <div className="spread-actions">
           <button className="btn primary" onClick={logServing}>Log a serving</button>
-          <button className="btn" onClick={() => saveToClippings(recipe)}>
-            {existing ? 'Open in Clippings' : 'Save to Clippings'}
+          <button
+            className={'btn try-btn' + (toTry ? ' on' : '')}
+            aria-pressed={toTry}
+            onClick={() => toggleNeedToTry(recipe)}
+          >
+            {toTry ? '✓ On my To Try list' : '+ Need to try this'}
           </button>
+          {existing && (
+            <button className="btn ghost" onClick={() => go('ideas/' + existing.id)}>Customize prices</button>
+          )}
         </div>
       </header>
 

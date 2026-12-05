@@ -19,9 +19,16 @@ export const CHAIN_MATCH: Record<string, RegExp> = {
   sheetz: /^sheetz/i,
   roots: /roots natural/i,
   foodlion: /^food lion/i,
+  ihop: /\bihop\b/i,
+  burgerking: /burger king/i,
+  popeyes: /popeyes/i,
+  kfc: /\bkfc\b|kentucky fried chicken/i,
+  pandaexpress: /panda express/i,
+  firehousesubs: /firehouse subs/i,
+  jamba: /\bjamba\b/i,
 }
 
-const NAME_REGEX = 'chipotle|cava|sweetgreen|chick-fil-a|mcdonald|wendy|subway|jersey mike|panera|starbucks|dunkin|sheetz|roots natural'
+const NAME_REGEX = 'chipotle|cava|sweetgreen|chick-fil-a|mcdonald|wendy|subway|jersey mike|panera|starbucks|dunkin|sheetz|roots natural|ihop|burger king|popeyes|kfc|kentucky fried chicken|panda express|firehouse subs|jamba'
 
 export async function lookupZip(zip: string): Promise<{ lat: number; lon: number; label: string }> {
   const res = await fetch(`https://api.zippopotam.us/us/${encodeURIComponent(zip)}`)

@@ -225,17 +225,20 @@ textarea.input { resize: vertical; }
 .seg button.active { background: var(--ink); color: var(--paper); }
 .seg.small button { padding: 6px 12px; font-size: 0.8rem; }
 
-.chip-row { display: flex; gap: 8px; }
-.chip-row.wrap { flex-wrap: wrap; margin-bottom: 18px; }
+.chip-row { display: flex; gap: 8px; align-items: center; }
+.chip-row.wrap { flex-wrap: wrap; margin-bottom: 14px; }
 .chip-row.scroll { overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
 .chip {
+  flex: none;
+  align-self: center;
   border: 1px solid var(--rule);
   background: var(--paper-2);
   border-radius: 999px;
-  padding: 7px 14px;
-  font-size: 0.85rem; font-weight: 500;
+  padding: 6px 13px;
+  font-size: 0.84rem; font-weight: 500; line-height: 1.25;
   white-space: nowrap;
 }
+.chip-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: -6px 0 16px; }
 .chip:hover { border-color: var(--ink); }
 .chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .chip.mine { border-style: dashed; }
@@ -583,7 +586,9 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .toolbar .search { flex-basis: 100%; }
 
   .filters { grid-template-columns: 1fr; padding: 16px; }
-  .chip-row.wrap { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .chip-row.wrap { flex-wrap: nowrap; align-items: center; overflow-x: auto; margin: 0 -16px 12px; padding: 2px 16px 6px; scrollbar-width: none; }
+  .chip-row.wrap::-webkit-scrollbar { display: none; }
+  .chip { padding: 5px 11px; font-size: 0.8rem; }
   .lean-row { grid-template-columns: 40px 1fr; gap: 10px; }
   .rank { font-size: 1.5rem; }
   .lean-actions { grid-column: 2; justify-content: flex-start; }
@@ -1124,6 +1129,9 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   padding-top: 8px; border-top: 1px dashed var(--rule);
 }
+.bc-link { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.bc-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.try-btn.on { background: var(--good-bg); color: var(--good-fg); border-color: color-mix(in srgb, var(--good-fg) 35%, transparent); }
 .bc-value { font-size: 0.75rem; font-weight: 700; color: var(--good-fg); font-variant-numeric: tabular-nums; }
 
 .stamp.price {

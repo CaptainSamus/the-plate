@@ -202,20 +202,27 @@ export function Menus({ mode = 'lean' }: { mode?: 'lean' | 'cheap' | 'saved' }) 
           </button>
         ))}
         <button className={'chip mine' + (chain === MINE ? ' active' : '')} onClick={() => setChain(MINE)}>My places</button>
-        {unchecked.length > 0 && (
-          <span className="muted small chip-hint">
-            {unchecked.map((c) => c.name).join(' and ')} {unchecked.length === 1 ? 'is' : 'are'} new. Search your zip again to check if {unchecked.length === 1 ? 'it’s' : 'they’re'} near you.
-          </span>
-        )}
-        {location && CHAINS.some((c) => !isNear(c.id)) && (
-          <button className="link-btn chip-toggle" onClick={() => setShowFar((v) => !v)}>
-            {showFar ? 'Hide chains not near me' : (() => {
-              const n = CHAINS.filter((c) => !isNear(c.id)).length
-              return `Show ${n} chain${n === 1 ? '' : 's'} not near me`
-            })()}
-          </button>
-        )}
       </div>
+      {(unchecked.length > 0 || (location && CHAINS.some((c) => !isNear(c.id)))) && (
+        <div className="chip-meta">
+          {location && CHAINS.some((c) => !isNear(c.id)) && (
+            <button className="link-btn chip-toggle" onClick={() => setShowFar((v) => !v)}>
+              {showFar ? 'Hide chains not near me' : (() => {
+                const n = CHAINS.filter((c) => !isNear(c.id)).length
+                return `Show ${n} chain${n === 1 ? '' : 's'} not near me`
+              })()}
+            </button>
+          )}
+          {unchecked.length > 0 && (
+            <span className="muted small">
+              {unchecked.length <= 3
+                ? `${unchecked.map((c) => c.name).join(', ')} ${unchecked.length === 1 ? 'is' : 'are'} new.`
+                : `${unchecked.length} new chains added.`}{' '}
+              Search your zip again to check which ones are near you.
+            </span>
+          )}
+        </div>
+      )}
 
       {savedMode ? null : cheap ? (
         <div className="filters cheap-filters">

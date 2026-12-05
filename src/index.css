@@ -585,10 +585,15 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .toolbar { flex-wrap: wrap; }
   .toolbar .search { flex-basis: 100%; }
 
-  .filters { grid-template-columns: 1fr; padding: 16px; }
+  .filters { grid-template-columns: 1fr; padding: 14px; gap: 12px; }
+  .filters .sorts { display: flex; flex-wrap: wrap; border-radius: 14px; width: 100%; }
   .chip-row.wrap { flex-wrap: nowrap; align-items: center; overflow-x: auto; margin: 0 -16px 12px; padding: 2px 16px 6px; scrollbar-width: none; }
   .chip-row.wrap::-webkit-scrollbar { display: none; }
-  .chip { padding: 5px 11px; font-size: 0.8rem; }
+  .chip {
+    display: inline-flex; align-items: center;
+    padding: 5px 11px; font-size: 0.8rem; line-height: 1.2;
+    height: auto; min-height: 0; max-height: 34px;
+  }
   .lean-row { grid-template-columns: 40px 1fr; gap: 10px; }
   .rank { font-size: 1.5rem; }
   .lean-actions { grid-column: 2; justify-content: flex-start; }

@@ -9,6 +9,7 @@ import { defaultSlot, todayISO, uid } from '../lib/nutrition'
 import { money, toOunces } from '../lib/cost'
 import { matchPrices } from '../lib/pricebook'
 import { MacroLine, ScoreBadge } from '../components/bits'
+import { BowlVisual, IngredientSwatch } from '../components/BowlVisual'
 
 type Pick = { ing: BowlIngredient; qty: number }
 
@@ -200,8 +201,26 @@ export function Bowls() {
       <header className="page-head">
         <span className="kicker">Make it yourself</span>
         <h1 className="display">Bowl Builder</h1>
-        <p className="dek">Build it like you would at Roots: base, protein, toppings, sauce. Macros and cost add up as you go.</p>
+        <p className="dek">Build it visually: tap a base, protein, toppings, and sauce and watch your bowl come together.</p>
       </header>
+
+      {/* Mobile live visual preview: stays at the top while you tap ingredients */}
+      <div className="bowl-mobile-stage">
+        <BowlVisual items={items} size="sm" uidSuffix="mob" />
+        <div className="bms-info">
+          <strong className="bms-title">{items.length ? bowlName : 'Your bowl'}</strong>
+          <div className="bms-stats">
+            <span><b>{t.calories}</b> cal</span>
+            <span className="bms-pro"><b>{t.protein}g</b> protein</span>
+            <span className="bms-cost"><b>{money(t.cost)}</b></span>
+          </div>
+        </div>
+        {items.length > 0 && (
+          <button className="btn small primary" onClick={() => document.querySelector('.bowl-summary')?.scrollIntoView({ behavior: 'smooth' })}>
+            Finish
+          </button>
+        )}
+      </div>
 
       <div className="bowl-layout">
         <div className="bowl-steps">
@@ -221,11 +240,22 @@ export function Bowls() {
                   const q = qtyOf(i.id)
                   const pc = portionCost(i, priceBook)
                   return (
-                    <button key={i.id} className={'ing-chip' + (q ? ' on' : '')} onClick={() => tap(i)} aria-pressed={q > 0}>
+                    <button key={i.id} className={'ing-chip visual' + (q ? ' on' : '')} onClick={() => tap(i)} aria-pressed={q > 0}>
                       {q > 0 && <span className="ing-qty">{q === 2 && i.step === 'protein' ? '2×' : qtyLabel(q) + '×'}</span>}
-                      <b>{i.name}</b>
-                      <small>{i.portion}</small>
-                      <small className="ing-stats">{i.calories} cal · {i.protein}p · {money(pc.cost)}{pc.store ? '*' : ''}</small>
+                      <div className="ing-top">
+                        <IngredientSwatch ing={i} />
+                        <div className="ing-label">
+                          <b>{i.name}</b>
+                          <small>{i.portion}</small>
+                        </div>
+                      </div>
+                      <div className="ing-pills">
+                        <span>{i.calories} cal</span>
+                        {i.protein > 0 && (
+                          <span className={i.protein >= 10 ? 'ing-pro hi' : 'ing-pro'}>{i.protein}g P</span>
+                        )}
+                        <span className="ing-cost">{money(pc.cost)}{pc.store ? '*' : ''}</span>
+                      </div>
                       {i.custom && (
                         <span className="ing-del" role="button" tabIndex={0} aria-label={`Delete ${i.name}`}
                           onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${i.name}?`)) deleteBowlIngredient(i.id) }}>✕</span>
@@ -258,6 +288,9 @@ export function Bowls() {
 
         <aside className="bowl-summary">
           <div className="bowl-card">
+            <div className="bowl-stage">
+              <BowlVisual items={items} size="lg" uidSuffix="desk" />
+            </div>
             <span className="kicker">{editing ? 'Editing saved bowl' : 'Your bowl'}</span>
             <input className="input bowl-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={autoName(items)} aria-label="Bowl name" />
             {items.length === 0 ? (
@@ -266,6 +299,7 @@ export function Bowls() {
               <ul className="bowl-items">
                 {STEPS.flatMap((s) => items.filter((x) => x.ing.step === s.id)).map(({ ing, qty }) => (
                   <li key={ing.id}>
+                    <IngredientSwatch ing={ing} />
                     <span className="bi-name">{ing.name}<small>{ing.portion}</small></span>
                     <span className="bi-qty">
                       <button className="icon-btn" onClick={() => setQty(ing.id, qty - 0.5)} aria-label={`Less ${ing.name}`}>−</button>
@@ -299,10 +333,11 @@ export function Bowls() {
         </aside>
       </div>
 
-      {/* Phone: totals stay in view while you pick */}
+      {/* Phone: floating summary bar with live mini bowl */}
       {/* Rendered on <body>: the page's entrance animation would otherwise pin it to the page, not the screen. */}
       {items.length > 0 && createPortal(
         <div className="bowl-mini">
+          <BowlVisual items={items} size="xs" uidSuffix="mini" />
           <span><b>{t.calories}</b> cal · <b>{t.protein}g</b> protein · <b>{money(t.cost)}</b></span>
           <button className="btn small primary" onClick={() => document.querySelector('.bowl-summary')?.scrollIntoView({ behavior: 'smooth' })}>Done</button>
         </div>,
@@ -326,11 +361,16 @@ export function Bowls() {
           <div className="bowl-cards">
             {savedList.map(({ b, t: bt }) => (
               <article key={b.id} className="saved-bowl">
-                <div className="sb-top">
-                  <h3>{b.name}</h3>
-                  <span className="sb-cost">{money(bt.cost)}</span>
+                <div className="sb-head">
+                  <BowlVisual items={b.items} size="sm" uidSuffix={`saved-${b.id}`} />
+                  <div className="sb-head-text">
+                    <div className="sb-top">
+                      <h3>{b.name}</h3>
+                      <span className="sb-cost">{money(bt.cost)}</span>
+                    </div>
+                    <MacroLine m={bt} />
+                  </div>
                 </div>
-                <MacroLine m={bt} />
                 <p className="muted small sb-items">{b.items.map((x) => x.ing.name).join(' · ')}</p>
                 <div className="sb-meta">
                   <ScoreBadge m={bt} />

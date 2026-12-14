@@ -1,19 +1,70 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { useUI } from '../ui'
-import { GUIDE_CATEGORIES, GUIDE_STORES, PRICE_GUIDE } from '../data/priceGuide'
-import type { GuideCategory, GuideItem, StoreOffer } from '../data/priceGuide'
+import { GUIDE_CATEGORIES, GUIDE_STORES, PRICE_LISTINGS } from '../data/priceGuide'
+import type { GuideCategory } from '../data/priceGuide'
 import { money, toOunces } from '../lib/cost'
 import { IconHeart } from '../components/icons'
 
-const favKey = (itemId: string, store: string, product: string) => `pg:${itemId}:${store}:${product}`
+type SortKey = 'smart' | 'cheapest' | 'unit' | 'gap'
+type ViewMode = 'all' | 'matched' | 'favs' | 'mine'
 
-type SortKey = 'savings' | 'pct' | 'cheapest'
-type Metric = 'sticker' | 'unit'
-
-interface OfferRow extends StoreOffer {
-  mine?: boolean
+interface OfferRow {
+  store: string
+  product: string
+  price: number
+  size: string
+  oz?: number
+  unit?: string
   unitPrice?: number
+  storeBrand?: boolean
+  mine?: boolean
+}
+
+interface ProductCard {
+  id: string
+  title: string
+  category: GuideCategory
+  offers: OfferRow[]
+  tokens: Set<string>
+  hasMine: boolean
+}
+
+const NOISE = new Set([
+  'the', 'and', 'with', 'for', 'of', 'in', 'a', 'an', 'oz', 'lb', 'lbs', 'ct', 'pk', 'pack',
+  'fl', 'ml', 'l', 'g', 'kg', 'bag', 'box', 'can', 'jar', 'tub', 'pint', 'bottle', 'btl',
+  'food', 'lion', 'great', 'value', 'clover', 'valley', 'kroger', 'harris', 'teeter',
+  'walmart', 'dollar', 'tree', 'general', 'earth', 'fare', 'store', 'brand', 'original',
+  'classic', 'regular', 'size', 'family', 'party', 'plus', 'select', 'per', 'each',
+])
+
+function tokenize(s: string): Set<string> {
+  const words = s
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/\b\d+(?:\.\d+)?\s*(?:oz|lb|lbs|ct|pk|fl|ml|l|g)\b/gi, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .filter((w) => w.length > 1 && !NOISE.has(w))
+  return new Set(words)
+}
+
+/**
+ * Very strict similarity check: returns true ONLY when two product names are
+ * the same product or a very close match (never lumps different brands/flavors together).
+ */
+function isVeryCloseMatch(a: Set<string>, b: Set<string>): boolean {
+  if (a.size < 2 || b.size < 2) return false
+  let overlap = 0
+  for (const w of a) if (b.has(w)) overlap++
+  if (overlap < 2) return false
+  const minSize = Math.min(a.size, b.size)
+  const maxSize = Math.max(a.size, b.size)
+  // Both high containment AND high Jaccard so a generic 2-word name never swallows a specific 5-word product.
+  const containment = overlap / minSize
+  const jaccard = overlap / (a.size + b.size - overlap)
+  return containment >= 0.8 && jaccard >= 0.65 && maxSize - minSize <= 2
 }
 
 function calcUnitPrice(price: number, oz?: number): number | undefined {
@@ -23,34 +74,30 @@ function calcUnitPrice(price: number, oz?: number): number | undefined {
 
 function fmtUnit(o: OfferRow): string | null {
   if (o.unitPrice === undefined) return null
-  const u = o.unit ?? 'oz'
-  return `${money(o.unitPrice)}/${u}`
+  return `${money(o.unitPrice)}/${o.unit ?? 'oz'}`
 }
 
-/** Whole-word phrase match so "milk" never pulls in "milky way" and "cream" doesn't match "creamy". */
-function hasPhrase(hay: string, phrase: string): boolean {
-  const esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const favKey = (cardId: string, store: string, product: string) => `pg:${cardId}:${store}:${product}`
+
+function hasWholeWord(hay: string, word: string): boolean {
+  const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(`\\b${esc}\\b`, 'i').test(hay)
 }
 
-/** Scores how well a Price Guide item matches a search query (0 = no match, higher = better). */
-function searchScore(item: GuideItem, offers: OfferRow[], needle: string): number {
+function searchRelevance(card: ProductCard, needle: string): number {
   const words = needle.split(/\s+/).filter(Boolean)
   if (!words.length) return 1
-  const title = item.name.toLowerCase()
-  const cat = item.category.toLowerCase()
-  const offerText = offers.map((o) => `${o.store} ${o.product}`).join(' ').toLowerCase()
-  const all = `${title} ${cat} ${offerText}`
+  const title = card.title.toLowerCase()
+  const offerText = card.offers.map((o) => `${o.store} ${o.product}`).join(' ').toLowerCase()
+  const hay = `${title} ${card.category.toLowerCase()} ${offerText}`
 
-  // Every search word must appear somewhere in the item or its offers.
-  if (!words.every((w) => all.includes(w))) return 0
+  if (!words.every((w) => hay.includes(w))) return 0
 
   let score = 1
-  if (hasPhrase(title, needle)) score += 100
-  else if (words.every((w) => hasPhrase(title, w))) score += 80
-  else if (title.includes(needle)) score += 40
-  else if (words.every((w) => hasPhrase(offerText, w))) score += 30
-  else if (cat.includes(needle)) score += 20
+  if (words.every((w) => hasWholeWord(title, w))) score += 100
+  else if (title.includes(needle)) score += 60
+  else if (words.every((w) => hasWholeWord(offerText, w))) score += 45
+  else if (words.some((w) => hasWholeWord(title, w))) score += 30
   return score
 }
 
@@ -59,17 +106,15 @@ export function CompareStores() {
   const ui = useUI()
   const [cat, setCat] = useState<GuideCategory | ''>('')
   const [storeFilter, setStoreFilter] = useState('')
-  const [brandFilter, setBrandFilter] = useState<'all' | 'store' | 'name'>('all')
-  const [onlyFavs, setOnlyFavs] = useState(false)
-  const [metric, setMetric] = useState<Metric>('sticker')
-  const [sort, setSort] = useState<SortKey>('savings')
+  const [view, setView] = useState<ViewMode>('all')
+  const [sort, setSort] = useState<SortKey>('smart')
   const [q, setQ] = useState('')
 
   const favSet = useMemo(() => new Set(saved.filter((k) => k.startsWith('pg:'))), [saved])
   const favCount = favSet.size
 
-  const toggleFav = (item: GuideItem, o: OfferRow) => {
-    const key = favKey(item.id, o.store, o.product)
+  const toggleFav = (card: ProductCard, o: OfferRow) => {
+    const key = favKey(card.id, o.store, o.product)
     const was = favSet.has(key)
     toggleSaved(key)
     ui.toast(
@@ -78,191 +123,227 @@ export function CompareStores() {
     )
   }
 
-  // Merge built-in Price Guide items with any matching prices from the user's own My Prices book.
-  const enriched = useMemo(() => {
-    return PRICE_GUIDE.map((item: GuideItem) => {
-      const baseOffers: OfferRow[] = item.offers.map((o) => ({
-        ...o,
-        unitPrice: calcUnitPrice(o.price, o.oz),
-      }))
-      const mine: OfferRow[] = []
-      for (const p of priceBook) {
-        const hay = (p.name + ' ' + (p.receiptText ?? '')).toLowerCase()
-        if (item.exclude?.some((bad) => hasPhrase(hay, bad))) continue
-        if (!item.match.some((kw) => hasPhrase(hay, kw))) continue
-        const oz = toOunces(p.size)
-        mine.push({
-          store: p.store as OfferRow['store'],
-          product: p.name,
-          price: p.price,
-          size: p.size ?? 'your price',
-          oz,
-          mine: true,
-          unitPrice: calcUnitPrice(p.price, oz),
+  // Build individual product cards from built-in listings + user's own My Prices items.
+  // Only exact / very close matches merge into multi-store cards; everything else stays its own card.
+  const allCards = useMemo(() => {
+    const byKey = new Map<string, ProductCard>()
+    for (const l of PRICE_LISTINGS) {
+      let card = byKey.get(l.groupKey)
+      if (!card) {
+        card = {
+          id: l.groupKey,
+          title: l.title,
+          category: l.category,
+          offers: [],
+          tokens: tokenize(l.title),
+          hasMine: false,
+        }
+        byKey.set(l.groupKey, card)
+      }
+      card.offers.push({
+        store: l.store,
+        product: l.product,
+        price: l.price,
+        size: l.size,
+        oz: l.oz,
+        unit: l.unit,
+        unitPrice: calcUnitPrice(l.price, l.oz),
+        storeBrand: l.storeBrand,
+      })
+    }
+
+    const list = [...byKey.values()]
+
+    // Dedupe user's priceBook to newest price per (store + product name)
+    const newestMine = new Map<string, typeof priceBook[number]>()
+    for (const p of priceBook) {
+      const k = `${p.store.toLowerCase()}|${p.name.toLowerCase()}`
+      const prev = newestMine.get(k)
+      if (!prev || p.date > prev.date) newestMine.set(k, p)
+    }
+
+    for (const p of newestMine.values()) {
+      const tokens = tokenize(p.name)
+      const oz = toOunces(p.size)
+      const offer: OfferRow = {
+        store: p.store,
+        product: p.name,
+        price: p.price,
+        size: p.size ?? '1 item',
+        oz,
+        unitPrice: calcUnitPrice(p.price, oz),
+        mine: true,
+      }
+
+      // Only merge if it's a VERY CLOSE match to an existing card
+      const match = list.find((c) => isVeryCloseMatch(c.tokens, tokens))
+      if (match) {
+        // If that store already has a built-in estimate on this card, replace it with the user's real price
+        const existingIdx = match.offers.findIndex((o) => o.store.toLowerCase() === p.store.toLowerCase() && !o.mine)
+        if (existingIdx !== -1) match.offers[existingIdx] = offer
+        else match.offers.push(offer)
+        match.hasMine = true
+      } else {
+        list.push({
+          id: 'my-' + p.id,
+          title: p.name,
+          category: 'My Receipts',
+          offers: [offer],
+          tokens,
+          hasMine: true,
         })
       }
-      const all = [...baseOffers, ...mine]
-      return { item, offers: all }
-    })
+    }
+
+    return list
   }, [priceBook])
 
-  // Store Price Index: average price ratio vs each item's cheapest offer (1.00× = cheapest).
+  const matchedCount = useMemo(
+    () => allCards.filter((c) => new Set(c.offers.map((o) => o.store)).size >= 2).length,
+    [allCards],
+  )
+  const mineCount = useMemo(() => allCards.filter((c) => c.hasMine).length, [allCards])
+
+  // Store Price Index: computed ONLY from multi-store exact matches so it's apples-to-apples.
   const storeIndex = useMemo(() => {
     const totals = new Map<string, { sumRatio: number; count: number }>()
-    for (const { offers } of enriched) {
-      if (offers.length < 2) continue
-      const best = Math.min(...offers.map((o) => o.price))
+    for (const card of allCards) {
+      if (card.offers.length < 2) continue
+      const best = Math.min(...card.offers.map((o) => o.price))
       if (best <= 0) continue
-      // Take each store's cheapest offer per item so store-brand + name-brand stores aren't penalized twice.
-      const byStore = new Map<string, number>()
-      for (const o of offers) {
-        const prev = byStore.get(o.store)
-        if (prev === undefined || o.price < prev) byStore.set(o.store, o.price)
-      }
-      for (const [store, price] of byStore) {
-        const cur = totals.get(store) ?? { sumRatio: 0, count: 0 }
-        cur.sumRatio += price / best
+      for (const o of card.offers) {
+        if (!(GUIDE_STORES as string[]).includes(o.store)) continue
+        const cur = totals.get(o.store) ?? { sumRatio: 0, count: 0 }
+        cur.sumRatio += o.price / best
         cur.count += 1
-        totals.set(store, cur)
+        totals.set(o.store, cur)
       }
     }
     return [...totals.entries()]
-      .filter(([store]) => (GUIDE_STORES as string[]).includes(store))
-      .map(([store, { sumRatio, count }]) => ({
-        store,
-        avgRatio: sumRatio / Math.max(1, count),
-        count,
-      }))
+      .map(([store, { sumRatio, count }]) => ({ store, avgRatio: sumRatio / Math.max(1, count), count }))
       .sort((a, b) => a.avgRatio - b.avgRatio)
-  }, [enriched])
+  }, [allCards])
 
   const maxIndex = storeIndex.length ? Math.max(...storeIndex.map((s) => s.avgRatio)) : 1
 
   const cards = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return enriched
-      .filter(({ item }) => !cat || item.category === cat)
-      .map(({ item, offers }) => {
-        const filtered = offers.filter((o) => {
-          if (brandFilter === 'store' && !o.storeBrand) return false
-          if (brandFilter === 'name' && o.storeBrand) return false
-          return true
-        })
-        const sorted = [...filtered].sort((a, b) => {
-          if (metric === 'unit') {
-            return (a.unitPrice ?? 999) - (b.unitPrice ?? 999)
-          }
-          return a.price - b.price
-        })
-        const min = sorted[0]
-        const max = sorted[sorted.length - 1]
-        const minVal = metric === 'unit' ? (min?.unitPrice ?? min?.price ?? 0) : (min?.price ?? 0)
-        const maxVal = metric === 'unit' ? (max?.unitPrice ?? max?.price ?? 0) : (max?.price ?? 0)
-        const spread = min && max ? Math.round((maxVal - minVal) * 100) / 100 : 0
-        const pct = min && max && maxVal > 0 ? Math.round(((maxVal - minVal) / maxVal) * 100) : 0
-        const relevance = needle ? searchScore(item, sorted, needle) : 1
-        return { item, offers: sorted, min, max, spread, pct, relevance }
+    const byUnit = sort === 'unit'
+
+    return allCards
+      .filter((c) => !cat || c.category === cat)
+      .map((card) => {
+        const sortedOffers = [...card.offers].sort((a, b) =>
+          byUnit ? (a.unitPrice ?? 999) - (b.unitPrice ?? 999) || a.price - b.price : a.price - b.price,
+        )
+        const storeCount = new Set(sortedOffers.map((o) => o.store)).size
+        const min = sortedOffers[0]
+        const max = sortedOffers[sortedOffers.length - 1]
+        const spread = storeCount >= 2 && min && max ? Math.round((max.price - min.price) * 100) / 100 : 0
+        const pct = storeCount >= 2 && min && max && max.price > 0 ? Math.round(((max.price - min.price) / max.price) * 100) : 0
+        const relevance = needle ? searchRelevance(card, needle) : 1
+        return { card, offers: sortedOffers, storeCount, min, max, spread, pct, relevance }
       })
-      .filter(({ item, offers, relevance }) => {
+      .filter(({ card, offers, storeCount, relevance }) => {
         if (!offers.length || relevance === 0) return false
-        if (onlyFavs && !offers.some((o) => favSet.has(favKey(item.id, o.store, o.product)))) return false
+        if (view === 'matched' && storeCount < 2) return false
+        if (view === 'mine' && !card.hasMine) return false
+        if (view === 'favs' && !offers.some((o) => favSet.has(favKey(card.id, o.store, o.product)))) return false
         if (storeFilter && !offers.some((o) => o.store === storeFilter)) return false
         return true
       })
       .sort((a, b) => {
         if (needle && b.relevance !== a.relevance) return b.relevance - a.relevance
-        if (sort === 'pct') return b.pct - a.pct || b.spread - a.spread
-        if (sort === 'cheapest') {
-          const av = metric === 'unit' ? (a.min?.unitPrice ?? 999) : (a.min?.price ?? 999)
-          const bv = metric === 'unit' ? (b.min?.unitPrice ?? 999) : (b.min?.price ?? 999)
-          return av - bv
-        }
-        return b.spread - a.spread
+        if (sort === 'cheapest') return (a.min?.price ?? 999) - (b.min?.price ?? 999)
+        if (sort === 'unit') return (a.min?.unitPrice ?? 999) - (b.min?.unitPrice ?? 999)
+        if (sort === 'gap') return b.spread - a.spread || b.storeCount - a.storeCount
+        // Smart: multi-store matches with biggest savings first, then alphabetical/price
+        if ((b.storeCount >= 2 ? 1 : 0) !== (a.storeCount >= 2 ? 1 : 0)) return b.storeCount >= 2 ? 1 : -1
+        return b.spread - a.spread || (a.min?.price ?? 999) - (b.min?.price ?? 999)
       })
-  }, [enriched, cat, storeFilter, brandFilter, onlyFavs, favSet, metric, sort, q])
+  }, [allCards, cat, storeFilter, view, sort, q, favSet])
 
   const favPicks = useMemo(() => {
-    const out: { item: GuideItem; offer: OfferRow }[] = []
-    for (const { item, offers } of enriched) {
-      for (const o of offers) {
-        if (favSet.has(favKey(item.id, o.store, o.product))) out.push({ item, offer: o })
+    const out: { card: ProductCard; offer: OfferRow }[] = []
+    for (const card of allCards) {
+      for (const o of card.offers) {
+        if (favSet.has(favKey(card.id, o.store, o.product))) out.push({ card, offer: o })
       }
     }
     return out.sort((a, b) => a.offer.store.localeCompare(b.offer.store) || a.offer.price - b.offer.price)
-  }, [enriched, favSet])
+  }, [allCards, favSet])
 
   return (
     <div className="compare-wrap">
       {/* Store Price Index leaderboard */}
-      <section className="store-index">
-        <div className="si-head">
-          <div>
-            <span className="kicker">Store Price Index</span>
-            <h2 className="section-title">Cheapest to most expensive stores</h2>
+      {storeIndex.length > 0 && (
+        <section className="store-index">
+          <div className="si-head">
+            <div>
+              <span className="kicker">Exact-match Store Index</span>
+              <h2 className="section-title">Cheapest to most expensive stores</h2>
+            </div>
+            <span className="muted small">Tap a store to filter · compares identical items only</span>
           </div>
-          <span className="muted small">Tap a store to filter · based on each store’s best price per item</span>
-        </div>
-        <div className="si-bars">
-          {storeIndex.map((s, idx) => {
-            const pct = Math.max(18, Math.round((s.avgRatio / maxIndex) * 100))
-            const isLow = idx <= 1
-            const isHigh = idx === storeIndex.length - 1
-            const active = storeFilter === s.store
-            return (
-              <button
-                key={s.store}
-                type="button"
-                className={'si-row' + (active ? ' active' : '')}
-                onClick={() => setStoreFilter(active ? '' : s.store)}
-              >
-                <span className="si-store">{s.store}</span>
-                <span className="si-track">
-                  <span
-                    className={'si-fill' + (isLow ? ' low' : isHigh ? ' high' : '')}
-                    style={{ width: `${pct}%` }}
-                  />
-                </span>
-                <span className={'si-mult' + (isLow ? ' low' : isHigh ? ' high' : '')}>
-                  {s.avgRatio <= 1.12 ? 'Best value' : `${s.avgRatio.toFixed(1)}×`}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+          <div className="si-bars">
+            {storeIndex.map((s, idx) => {
+              const pct = Math.max(18, Math.round((s.avgRatio / maxIndex) * 100))
+              const isLow = idx <= 1
+              const isHigh = idx === storeIndex.length - 1
+              const active = storeFilter === s.store
+              return (
+                <button
+                  key={s.store}
+                  type="button"
+                  className={'si-row' + (active ? ' active' : '')}
+                  onClick={() => setStoreFilter(active ? '' : s.store)}
+                >
+                  <span className="si-store">{s.store}</span>
+                  <span className="si-track">
+                    <span className={'si-fill' + (isLow ? ' low' : isHigh ? ' high' : '')} style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className={'si-mult' + (isLow ? ' low' : isHigh ? ' high' : '')}>
+                    {s.avgRatio <= 1.08 ? 'Cheapest' : `${s.avgRatio.toFixed(1)}×`}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
-      {/* Filters & Search */}
+      {/* Search & Sort */}
       <div className="toolbar">
         <div className="seg small">
-          <button className={sort === 'savings' ? 'active' : ''} onClick={() => setSort('savings')}>Biggest $ gap</button>
-          <button className={sort === 'pct' ? 'active' : ''} onClick={() => setSort('pct')}>Biggest % gap</button>
-          <button className={sort === 'cheapest' ? 'active' : ''} onClick={() => setSort('cheapest')}>Cheapest</button>
-        </div>
-        <div className="seg small">
-          <button className={brandFilter === 'all' ? 'active' : ''} onClick={() => setBrandFilter('all')}>All brands</button>
-          <button className={brandFilter === 'store' ? 'active' : ''} onClick={() => setBrandFilter('store')}>Store brand</button>
-          <button className={brandFilter === 'name' ? 'active' : ''} onClick={() => setBrandFilter('name')}>Name brand</button>
-        </div>
-        <div className="seg small">
-          <button className={metric === 'sticker' ? 'active' : ''} onClick={() => setMetric('sticker')}>Sticker $</button>
-          <button className={metric === 'unit' ? 'active' : ''} onClick={() => setMetric('unit')}>Per oz / unit</button>
+          <button className={sort === 'smart' ? 'active' : ''} onClick={() => setSort('smart')}>Best matches</button>
+          <button className={sort === 'cheapest' ? 'active' : ''} onClick={() => setSort('cheapest')}>Cheapest $</button>
+          <button className={sort === 'unit' ? 'active' : ''} onClick={() => setSort('unit')}>Cheapest / oz</button>
+          <button className={sort === 'gap' ? 'active' : ''} onClick={() => setSort('gap')}>Biggest gap</button>
         </div>
         <input
           className="input search"
-          placeholder="Search chips, cereal, soda, Earth Fare, Dollar General…"
+          placeholder="Search Tillamook, Halo Top, Doritos, Froot Loops, Monster…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
 
+      {/* View & Category Chips */}
       <div className="chip-row wrap">
-        <button className={'chip' + (!cat && !onlyFavs ? ' active' : '')} onClick={() => { setCat(''); setOnlyFavs(false) }}>All items</button>
-        <button
-          className={'chip fav-chip' + (onlyFavs ? ' active' : '')}
-          onClick={() => setOnlyFavs((v) => !v)}
-        >
-          <IconHeart filled={onlyFavs || favCount > 0} /> Favorites{favCount ? ` (${favCount})` : ''}
+        <button className={'chip' + (view === 'all' && !cat ? ' active' : '')} onClick={() => { setView('all'); setCat('') }}>
+          All ({allCards.length})
         </button>
+        <button className={'chip match-chip' + (view === 'matched' ? ' active' : '')} onClick={() => setView(view === 'matched' ? 'all' : 'matched')}>
+          ⇄ Matched ({matchedCount})
+        </button>
+        <button className={'chip fav-chip' + (view === 'favs' ? ' active' : '')} onClick={() => setView(view === 'favs' ? 'all' : 'favs')}>
+          <IconHeart filled={view === 'favs' || favCount > 0} /> Favorites{favCount ? ` (${favCount})` : ''}
+        </button>
+        {mineCount > 0 && (
+          <button className={'chip' + (view === 'mine' ? ' active' : '')} onClick={() => setView(view === 'mine' ? 'all' : 'mine')}>
+            My receipts ({mineCount})
+          </button>
+        )}
         {GUIDE_CATEGORIES.map((c) => (
           <button key={c} className={'chip' + (cat === c ? ' active' : '')} onClick={() => setCat(cat === c ? '' : c)}>
             {c}
@@ -275,17 +356,17 @@ export function CompareStores() {
         )}
       </div>
 
-      {onlyFavs && favPicks.length > 0 && (
+      {view === 'favs' && favPicks.length > 0 && (
         <section className="fav-deals">
           <div className="si-head">
             <span className="kicker">Your favorited best prices</span>
             <span className="muted small">{favPicks.length} saved deal{favPicks.length === 1 ? '' : 's'}</span>
           </div>
           <ul className="fav-deal-list">
-            {favPicks.map(({ item, offer }) => {
+            {favPicks.map(({ card, offer }) => {
               const unitStr = fmtUnit(offer)
               return (
-                <li key={favKey(item.id, offer.store, offer.product)}>
+                <li key={favKey(card.id, offer.store, offer.product)}>
                   <div className="fd-main">
                     <b>{offer.store}</b>
                     <span>{offer.product}</span>
@@ -300,7 +381,7 @@ export function CompareStores() {
                       type="button"
                       className="fav-heart on"
                       aria-label={`Unfavorite ${offer.product}`}
-                      onClick={() => toggleFav(item, offer)}
+                      onClick={() => toggleFav(card, offer)}
                     >
                       <IconHeart filled />
                     </button>
@@ -314,54 +395,57 @@ export function CompareStores() {
 
       {cards.length === 0 ? (
         <div className="empty">
-          <p><b>{onlyFavs ? 'No favorites yet.' : 'No items match those filters.'}</b></p>
-          {onlyFavs ? (
-            <p className="muted">Tap the heart next to any store’s price on a card to save your go-to deal here.</p>
-          ) : null}
-          <button className="btn ghost" onClick={() => { setQ(''); setCat(''); setStoreFilter(''); setBrandFilter('all'); setOnlyFavs(false) }}>
-            {onlyFavs ? 'Browse all items' : 'Clear filters'}
+          <p><b>{view === 'favs' ? 'No favorites yet.' : 'No matching items found.'}</b></p>
+          {view === 'favs' && <p className="muted">Tap the heart next to any store’s price to save your best deal here.</p>}
+          <button className="btn ghost" onClick={() => { setQ(''); setCat(''); setStoreFilter(''); setView('all') }}>
+            Show all items
           </button>
         </div>
       ) : (
         <div className="cmp-grid">
-          {cards.map(({ item, offers, min, max, spread, pct }) => {
-            const maxVal = metric === 'unit'
+          {cards.map(({ card, offers, storeCount, min, max, spread, pct }) => {
+            const isMatched = storeCount >= 2
+            const byUnit = sort === 'unit'
+            const maxVal = byUnit
               ? Math.max(...offers.map((o) => o.unitPrice ?? 0), 0.01)
               : Math.max(...offers.map((o) => o.price), 0.01)
             return (
-              <article key={item.id} className="cmp-card">
+              <article key={card.id} className={'cmp-card' + (isMatched ? ' matched' : ' single')}>
                 <div className="cmp-head">
                   <div>
-                    <span className="kicker">{item.category}</span>
-                    <h3 className="cmp-title">{item.name}</h3>
+                    <div className="cmp-kicker-row">
+                      <span className="kicker">{card.category}</span>
+                      {isMatched && (
+                        <span className="match-badge" title={`Matched at ${storeCount} stores`}>
+                          ⇄ {storeCount} stores
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="cmp-title">{card.title}</h3>
                   </div>
-                  {spread >= 0.05 && (
+                  {isMatched && spread >= 0.15 && (
                     <span className="cmp-save">
-                      {metric === 'unit' ? `${pct}% less` : `Save ${money(spread)}`}
-                      <small>{metric === 'unit' ? `per ${min?.unit ?? 'oz'}` : `${pct}% less`}</small>
+                      Save {money(spread)}
+                      <small>{pct}% less</small>
                     </span>
                   )}
                 </div>
 
-                {min && max && offers.length > 1 && (
+                {isMatched && min && max && (
                   <div className="cmp-summary">
-                    <span className="cmp-win">
-                      Cheapest: <b>{min.store}</b> ({metric === 'unit' && fmtUnit(min) ? fmtUnit(min) : money(min.price)})
-                    </span>
-                    <span className="cmp-lose">
-                      Priciest: <b>{max.store}</b> ({metric === 'unit' && fmtUnit(max) ? fmtUnit(max) : money(max.price)})
-                    </span>
+                    <span className="cmp-win">Cheapest: <b>{min.store}</b> ({money(min.price)})</span>
+                    <span className="cmp-lose">Priciest: <b>{max.store}</b> ({money(max.price)})</span>
                   </div>
                 )}
 
                 <ul className="cmp-bars">
                   {offers.map((o, idx) => {
-                    const val = metric === 'unit' ? (o.unitPrice ?? o.price) : o.price
-                    const width = Math.max(10, Math.round((val / maxVal) * 100))
-                    const isBest = idx === 0 && offers.length > 1
-                    const isWorst = idx === offers.length - 1 && offers.length > 1 && spread >= 0.25
+                    const val = byUnit ? (o.unitPrice ?? o.price) : o.price
+                    const width = Math.max(12, Math.round((val / maxVal) * 100))
+                    const isBest = isMatched && idx === 0
+                    const isWorst = isMatched && idx === offers.length - 1 && spread >= 0.15
                     const unitStr = fmtUnit(o)
-                    const isFav = favSet.has(favKey(item.id, o.store, o.product))
+                    const isFav = favSet.has(favKey(card.id, o.store, o.product))
                     return (
                       <li key={`${o.store}-${o.product}-${idx}`} className={(isBest ? 'best' : isWorst ? 'worst' : '') + (isFav ? ' faved' : '')}>
                         <div className="cb-top">
@@ -371,18 +455,20 @@ export function CompareStores() {
                             aria-pressed={isFav}
                             aria-label={isFav ? `Remove ${o.store} ${o.product} from favorites` : `Favorite ${o.store} ${o.product}`}
                             title={isFav ? 'Favorited' : 'Favorite this price'}
-                            onClick={() => toggleFav(item, o)}
+                            onClick={() => toggleFav(card, o)}
                           >
                             <IconHeart filled={isFav} />
                           </button>
                           <span className="cb-store">
                             <b>{o.store}</b>
-                            <span className="cb-prod">{o.product}</span>
+                            {o.product.toLowerCase() !== card.title.toLowerCase() && (
+                              <span className="cb-prod">{o.product}</span>
+                            )}
                             {o.storeBrand && <span className="cb-tag store">Store brand</span>}
                             {o.mine && <span className="cb-tag mine">Your price</span>}
                           </span>
                           <span className="cb-price">
-                            {metric === 'unit' && unitStr ? (
+                            {byUnit && unitStr ? (
                               <>
                                 <b>{unitStr}</b>
                                 <small>{money(o.price)} · {o.size}</small>
@@ -395,9 +481,11 @@ export function CompareStores() {
                             )}
                           </span>
                         </div>
-                        <div className="cb-track">
-                          <span className="cb-fill" style={{ width: `${width}%` }} />
-                        </div>
+                        {isMatched && (
+                          <div className="cb-track">
+                            <span className="cb-fill" style={{ width: `${width}%` }} />
+                          </div>
+                        )}
                       </li>
                     )
                   })}
@@ -409,8 +497,8 @@ export function CompareStores() {
       )}
 
       <p className="fineprint">
-        Prices are typical US shelf prices across local chains (store brand vs. name brand). Any matching receipts or prices you add in
-        <b> My receipts & prices</b> automatically appear here with a “Your price” badge.
+        Every item stays separate unless it’s the exact same product (or a very close match) at another store — matched items get a <b>⇄ stores</b> badge.
+        Your own receipts from <b>My receipts & prices</b> show up here automatically.
       </p>
     </div>
   )

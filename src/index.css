@@ -1273,6 +1273,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   background: var(--paper-2); padding: 16px 18px; box-shadow: var(--shadow);
   display: grid; gap: 12px; align-content: start;
 }
+.cmp-card.matched { border-color: color-mix(in srgb, var(--sage) 45%, var(--rule)); }
+.cmp-card.single { padding: 14px 16px; gap: 8px; }
+.cmp-kicker-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.match-badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 999px;
+  background: var(--good-bg); color: var(--good-fg);
+}
+.match-chip { border-color: color-mix(in srgb, var(--sage) 55%, var(--rule)); }
 .cmp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .cmp-title { font-size: 1.06rem; line-height: 1.2; margin-top: 2px; }
 .cmp-save {

@@ -177,7 +177,7 @@ export function Menus({ mode = 'lean' }: { mode?: 'lean' | 'cheap' | 'saved' }) 
         <div className="seg mode-tabs">
           <button className={mode === 'lean' ? 'active' : ''} onClick={() => go('menus')}>Leanest</button>
           <button className={cheap ? 'active' : ''} onClick={() => go('menus/cheap')}>Cheap eats</button>
-          <button className={savedMode ? 'active' : ''} onClick={() => go('menus/saved')}>Saved{saved.length ? ` · ${saved.length}` : ''}</button>
+          <button className={savedMode ? 'active' : ''} onClick={() => go('menus/saved')}>Saved{(() => { const n = saved.filter((k) => !k.startsWith('pg:')).length; return n ? ` · ${n}` : '' })()}</button>
         </div>
       </header>
 

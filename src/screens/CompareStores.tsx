@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
+import { useUI } from '../ui'
 import { GUIDE_CATEGORIES, GUIDE_STORES, PRICE_GUIDE } from '../data/priceGuide'
 import type { GuideCategory, GuideItem, StoreOffer } from '../data/priceGuide'
 import { money, toOunces } from '../lib/cost'
+import { IconHeart } from '../components/icons'
+
+const favKey = (itemId: string, store: string, product: string) => `pg:${itemId}:${store}:${product}`
 
 type SortKey = 'savings' | 'pct' | 'cheapest'
 type Metric = 'sticker' | 'unit'
@@ -24,13 +28,28 @@ function fmtUnit(o: OfferRow): string | null {
 }
 
 export function CompareStores() {
-  const { priceBook } = useStore()
+  const { priceBook, saved, toggleSaved } = useStore()
+  const ui = useUI()
   const [cat, setCat] = useState<GuideCategory | ''>('')
   const [storeFilter, setStoreFilter] = useState('')
   const [brandFilter, setBrandFilter] = useState<'all' | 'store' | 'name'>('all')
+  const [onlyFavs, setOnlyFavs] = useState(false)
   const [metric, setMetric] = useState<Metric>('sticker')
   const [sort, setSort] = useState<SortKey>('savings')
   const [q, setQ] = useState('')
+
+  const favSet = useMemo(() => new Set(saved.filter((k) => k.startsWith('pg:'))), [saved])
+  const favCount = favSet.size
+
+  const toggleFav = (item: GuideItem, o: OfferRow) => {
+    const key = favKey(item.id, o.store, o.product)
+    const was = favSet.has(key)
+    toggleSaved(key)
+    ui.toast(
+      was ? `Removed ${o.store} · ${o.product}` : `Favorited ${o.store} · ${o.product} (${money(o.price)})`,
+      { label: 'Undo', run: () => toggleSaved(key) },
+    )
+  }
 
   // Merge built-in Price Guide items with any matching prices from the user's own My Prices book.
   const enriched = useMemo(() => {
@@ -115,6 +134,7 @@ export function CompareStores() {
       })
       .filter(({ item, offers }) => {
         if (!offers.length) return false
+        if (onlyFavs && !offers.some((o) => favSet.has(favKey(item.id, o.store, o.product)))) return false
         if (storeFilter && !offers.some((o) => o.store === storeFilter)) return false
         if (!needle) return true
         return (
@@ -132,7 +152,17 @@ export function CompareStores() {
         if (sort === 'cheapest') return (a.min?.price ?? 999) - (b.min?.price ?? 999)
         return b.spread - a.spread
       })
-  }, [enriched, cat, storeFilter, brandFilter, metric, sort, q])
+  }, [enriched, cat, storeFilter, brandFilter, onlyFavs, favSet, metric, sort, q])
+
+  const favPicks = useMemo(() => {
+    const out: { item: GuideItem; offer: OfferRow }[] = []
+    for (const { item, offers } of enriched) {
+      for (const o of offers) {
+        if (favSet.has(favKey(item.id, o.store, o.product))) out.push({ item, offer: o })
+      }
+    }
+    return out.sort((a, b) => a.offer.store.localeCompare(b.offer.store) || a.offer.price - b.offer.price)
+  }, [enriched, favSet])
 
   return (
     <div className="compare-wrap">
@@ -199,7 +229,13 @@ export function CompareStores() {
       </div>
 
       <div className="chip-row wrap">
-        <button className={'chip' + (!cat ? ' active' : '')} onClick={() => setCat('')}>All items</button>
+        <button className={'chip' + (!cat && !onlyFavs ? ' active' : '')} onClick={() => { setCat(''); setOnlyFavs(false) }}>All items</button>
+        <button
+          className={'chip fav-chip' + (onlyFavs ? ' active' : '')}
+          onClick={() => setOnlyFavs((v) => !v)}
+        >
+          <IconHeart filled={onlyFavs || favCount > 0} /> Favorites{favCount ? ` (${favCount})` : ''}
+        </button>
         {GUIDE_CATEGORIES.map((c) => (
           <button key={c} className={'chip' + (cat === c ? ' active' : '')} onClick={() => setCat(cat === c ? '' : c)}>
             {c}
@@ -212,11 +248,51 @@ export function CompareStores() {
         )}
       </div>
 
+      {onlyFavs && favPicks.length > 0 && (
+        <section className="fav-deals">
+          <div className="si-head">
+            <span className="kicker">Your favorited best prices</span>
+            <span className="muted small">{favPicks.length} saved deal{favPicks.length === 1 ? '' : 's'}</span>
+          </div>
+          <ul className="fav-deal-list">
+            {favPicks.map(({ item, offer }) => {
+              const unitStr = fmtUnit(offer)
+              return (
+                <li key={favKey(item.id, offer.store, offer.product)}>
+                  <div className="fd-main">
+                    <b>{offer.store}</b>
+                    <span>{offer.product}</span>
+                    {offer.storeBrand && <span className="cb-tag store">Store brand</span>}
+                  </div>
+                  <div className="fd-right">
+                    <span className="cb-price">
+                      <b>{money(offer.price)}</b>
+                      <small>{offer.size}{unitStr ? ` · ${unitStr}` : ''}</small>
+                    </span>
+                    <button
+                      type="button"
+                      className="fav-heart on"
+                      aria-label={`Unfavorite ${offer.product}`}
+                      onClick={() => toggleFav(item, offer)}
+                    >
+                      <IconHeart filled />
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       {cards.length === 0 ? (
         <div className="empty">
-          <p><b>No items match those filters.</b></p>
-          <button className="btn ghost" onClick={() => { setQ(''); setCat(''); setStoreFilter(''); setBrandFilter('all') }}>
-            Clear filters
+          <p><b>{onlyFavs ? 'No favorites yet.' : 'No items match those filters.'}</b></p>
+          {onlyFavs ? (
+            <p className="muted">Tap the heart next to any store’s price on a card to save your go-to deal here.</p>
+          ) : null}
+          <button className="btn ghost" onClick={() => { setQ(''); setCat(''); setStoreFilter(''); setBrandFilter('all'); setOnlyFavs(false) }}>
+            {onlyFavs ? 'Browse all items' : 'Clear filters'}
           </button>
         </div>
       ) : (
@@ -254,9 +330,20 @@ export function CompareStores() {
                     const isBest = idx === 0 && offers.length > 1
                     const isWorst = idx === offers.length - 1 && offers.length > 1 && spread >= 0.25
                     const unitStr = fmtUnit(o)
+                    const isFav = favSet.has(favKey(item.id, o.store, o.product))
                     return (
-                      <li key={`${o.store}-${o.product}-${idx}`} className={isBest ? 'best' : isWorst ? 'worst' : ''}>
+                      <li key={`${o.store}-${o.product}-${idx}`} className={(isBest ? 'best' : isWorst ? 'worst' : '') + (isFav ? ' faved' : '')}>
                         <div className="cb-top">
+                          <button
+                            type="button"
+                            className={'fav-heart' + (isFav ? ' on' : '')}
+                            aria-pressed={isFav}
+                            aria-label={isFav ? `Remove ${o.store} ${o.product} from favorites` : `Favorite ${o.store} ${o.product}`}
+                            title={isFav ? 'Favorited' : 'Favorite this price'}
+                            onClick={() => toggleFav(item, o)}
+                          >
+                            <IconHeart filled={isFav} />
+                          </button>
                           <span className="cb-store">
                             <b>{o.store}</b>
                             <span className="cb-prod">{o.product}</span>

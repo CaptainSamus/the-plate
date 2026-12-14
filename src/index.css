@@ -1290,9 +1290,33 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .cmp-win { color: var(--good-fg); }
 .cmp-lose { color: var(--bad-fg); }
 .cmp-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.cmp-bars li { display: grid; gap: 4px; }
-.cb-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 0.82rem; }
-.cb-store { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.cmp-bars li { display: grid; gap: 4px; border-radius: 8px; transition: background 0.15s; }
+.cmp-bars li.faved { background: color-mix(in srgb, var(--accent) 7%, transparent); padding: 5px 7px; margin: -5px -7px; }
+.cb-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.82rem; }
+.cb-store { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; min-width: 0; flex: 1; }
+.fav-heart {
+  flex: none; display: inline-grid; place-items: center;
+  width: 26px; height: 26px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--rule); background: var(--paper); color: var(--muted);
+  transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.12s;
+}
+.fav-heart:hover { color: var(--accent); border-color: var(--accent); transform: scale(1.06); }
+.fav-heart.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper-2)); }
+.fav-chip { display: inline-flex; align-items: center; gap: 5px; }
+.fav-chip svg { color: var(--accent); }
+.fav-chip.active svg { color: var(--paper); }
+.fav-deals {
+  border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--rule));
+  border-radius: var(--radius); background: var(--paper-2); padding: 14px 16px;
+  display: grid; gap: 10px;
+}
+.fav-deal-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.fav-deal-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 10px; background: var(--paper);
+}
+.fd-main { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: 0.86rem; }
+.fd-right { display: flex; align-items: center; gap: 10px; flex: none; }
 .cb-store b { color: var(--ink); font-size: 0.84rem; }
 .cb-prod { color: var(--ink-2); font-size: 0.78rem; }
 .cb-tag {

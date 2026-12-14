@@ -38,7 +38,46 @@ function totals(items: Pick[], book: PricePoint[]) {
   }
 }
 
-const qtyLabel = (q: number) => (q === 0.5 ? '½' : q === 1.5 ? '1½' : q === 2.5 ? '2½' : String(q))
+const qtyLabel = (q: number) => {
+  if (q === 0.5) return '½'
+  if (q === 1.5) return '1½'
+  if (q === 2.5) return '2½'
+  const r = Math.round(q * 100) / 100
+  return Number.isInteger(r) ? String(r) : String(Math.round(r * 10) / 10)
+}
+
+interface ParsedUnit {
+  base: number
+  unit: string
+  step: number
+}
+
+const FRACS: Record<string, number> = { '¼': 0.25, '⅓': 0.33, '½': 0.5, '⅔': 0.67, '¾': 0.75 }
+
+/** Pulls a natural editable unit from a portion string (prefers oz when present, e.g. "1 cup (4.5 oz)" -> 4.5 oz). */
+function parsePortion(portion: string): ParsedUnit {
+  const ozMatch = portion.match(/(\d+(?:\.\d+)?)\s*oz\b/i)
+  if (ozMatch) {
+    const base = parseFloat(ozMatch[1])
+    return { base, unit: 'oz', step: base <= 1.5 ? 0.25 : 0.5 }
+  }
+  const m = portion.match(/^([¼⅓½⅔¾]|\d+(?:\.\d+)?)\s*([a-zA-Z]+)/)
+  if (m) {
+    const base = FRACS[m[1]] ?? parseFloat(m[1])
+    if (Number.isFinite(base) && base > 0) {
+      const u = m[2].toLowerCase()
+      const step = u === 'cup' || u === 'cups' || u === 'avocado' ? 0.25 : base <= 1 ? 0.25 : 0.5
+      return { base, unit: u, step }
+    }
+  }
+  return { base: 1, unit: '×', step: 0.25 }
+}
+
+function fmtAmount(qty: number, u: ParsedUnit): string {
+  const val = Math.round(qty * u.base * 100) / 100
+  const num = Number.isInteger(val) ? String(val) : String(Math.round(val * 10) / 10)
+  return u.unit === '×' ? `${num}×` : `${num} ${u.unit}`
+}
 
 const PROTEIN_COLORS = [
   'var(--accent)',
@@ -121,6 +160,8 @@ export function Bowls() {
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<Bowl | null>(null)
   const [adding, setAdding] = useState<BowlStep | null>(null)
+  const [adjustId, setAdjustId] = useState<string | null>(null)
+  const [adjustText, setAdjustText] = useState<string | null>(null)
   const [sort, setSort] = useState<'new' | 'cheap' | 'value'>('new')
 
   const library = useMemo(() => [...BOWL_INGREDIENTS, ...bowlIngredients], [bowlIngredients])
@@ -145,8 +186,11 @@ export function Bowls() {
     })
   }
 
-  const setQty = (id: string, q: number) =>
-    setItems((list) => (q <= 0 ? list.filter((x) => x.ing.id !== id) : list.map((x) => (x.ing.id === id ? { ...x, qty: q } : x))))
+  const setQty = (id: string, q: number) => {
+    const clean = Math.round(q * 1000) / 1000
+    if (clean <= 0 && adjustId === id) setAdjustId(null)
+    setItems((list) => (clean <= 0 ? list.filter((x) => x.ing.id !== id) : list.map((x) => (x.ing.id === id ? { ...x, qty: clean } : x))))
+  }
 
   const skipBase = () => setItems((list) => list.filter((x) => x.ing.step !== 'base'))
   const noBase = items.length > 0 && !items.some((x) => x.ing.step === 'base')
@@ -159,7 +203,12 @@ export function Bowls() {
 
   const bowlName = name.trim() || autoName(items)
   const describe = (list: Pick[]) =>
-    list.map((x) => `${x.qty !== 1 ? qtyLabel(x.qty) + '× ' : ''}${x.ing.name} (${x.ing.portion})`).join(', ')
+    list
+      .map((x) => {
+        const u = parsePortion(x.ing.portion)
+        return `${fmtAmount(x.qty, u)} ${x.ing.name}`
+      })
+      .join(', ')
 
   const logIt = (list: Pick[], label: string) => {
     const tt = totals(list, priceBook)
@@ -297,17 +346,80 @@ export function Bowls() {
               <p className="muted">Tap ingredients to start. Skip the base if you just want protein and toppings.</p>
             ) : (
               <ul className="bowl-items">
-                {STEPS.flatMap((s) => items.filter((x) => x.ing.step === s.id)).map(({ ing, qty }) => (
-                  <li key={ing.id}>
-                    <IngredientSwatch ing={ing} />
-                    <span className="bi-name">{ing.name}<small>{ing.portion}</small></span>
-                    <span className="bi-qty">
-                      <button className="icon-btn" onClick={() => setQty(ing.id, qty - 0.5)} aria-label={`Less ${ing.name}`}>−</button>
-                      <b>{qtyLabel(qty)}×</b>
-                      <button className="icon-btn" onClick={() => setQty(ing.id, qty + 0.5)} aria-label={`More ${ing.name}`}>+</button>
-                    </span>
-                  </li>
-                ))}
+                {STEPS.flatMap((s) => items.filter((x) => x.ing.step === s.id)).map(({ ing, qty }) => {
+                  const u = parsePortion(ing.portion)
+                  const amount = Math.round(qty * u.base * 100) / 100
+                  const isOpen = adjustId === ing.id
+                  const sliderMax = Math.max(u.base * 3, amount)
+                  return (
+                    <li key={ing.id} className={isOpen ? 'adjusting' : ''}>
+                      <div className="bi-row">
+                        <IngredientSwatch ing={ing} />
+                        <span className="bi-name">
+                          {ing.name}
+                          <small>{Math.round(ing.calories * qty)} cal · {Math.round(ing.protein * qty)}g P</small>
+                        </span>
+                        <span className="bi-qty">
+                          <button className="icon-btn" onClick={() => setQty(ing.id, (amount - u.step) / u.base)} aria-label={`Less ${ing.name}`}>−</button>
+                          <button
+                            type="button"
+                            className={'bi-amt' + (isOpen ? ' on' : '')}
+                            onClick={() => {
+                              setAdjustText(null)
+                              setAdjustId(isOpen ? null : ing.id)
+                            }}
+                            title="Tap to type or slide exact amount"
+                            aria-expanded={isOpen}
+                          >
+                            {fmtAmount(qty, u)}
+                          </button>
+                          <button className="icon-btn" onClick={() => setQty(ing.id, (amount + u.step) / u.base)} aria-label={`More ${ing.name}`}>+</button>
+                        </span>
+                      </div>
+                      {isOpen && (
+                        <div className="bi-adjust">
+                          <input
+                            type="range"
+                            className="bi-slider"
+                            min={0}
+                            max={sliderMax}
+                            step={u.step}
+                            value={amount}
+                            onChange={(e) => {
+                              setAdjustText(null)
+                              setQty(ing.id, parseFloat(e.target.value) / u.base)
+                            }}
+                            aria-label={`${ing.name} amount in ${u.unit}`}
+                          />
+                          <label className="bi-num-wrap">
+                            <input
+                              type="text"
+                              className="input bi-num"
+                              inputMode="decimal"
+                              value={adjustText ?? String(amount)}
+                              onFocus={() => setAdjustText(String(amount))}
+                              onChange={(e) => {
+                                const raw = e.target.value
+                                setAdjustText(raw)
+                                const v = parseFloat(raw)
+                                if (Number.isFinite(v) && v > 0) setQty(ing.id, v / u.base)
+                              }}
+                              onBlur={() => {
+                                const v = parseFloat(adjustText ?? '')
+                                if (adjustText !== null && Number.isFinite(v) && v <= 0) setQty(ing.id, 0)
+                                setAdjustText(null)
+                              }}
+                              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                              aria-label={`Exact ${ing.name} amount`}
+                            />
+                            <span>{u.unit}</span>
+                          </label>
+                          <button type="button" className="link-btn small-link bi-remove" onClick={() => setQty(ing.id, 0)}>Remove</button>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             )}
             <dl className="bowl-totals">

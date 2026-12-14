@@ -13,8 +13,34 @@ import { todayISO, uid } from '../lib/nutrition'
 import { makeLabel } from '../lib/label'
 import type { LabelNutrition } from '../types'
 import { SandwichMath } from './SandwichMath'
+import { CompareStores } from './CompareStores'
 
-const STORES = ['Food Lion', 'Dollar Tree', 'Kroger', 'Harris Teeter', 'Walmart', 'Sam’s Club']
+const STORES = ['Food Lion', 'Dollar General', 'Dollar Tree', 'Walmart', 'Kroger', 'Harris Teeter', 'Earth Fare', 'Sam’s Club']
+
+const DOLLAR_GENERAL_STAPLES: { name: string; size: string; price: number }[] = [
+  { name: 'Clover Valley Fruit Circles Cereal', size: '12.2 oz', price: 2.25 },
+  { name: 'Clover Valley Honey Nut O’s', size: '12.2 oz', price: 2.35 },
+  { name: 'Clover Valley Old Fashioned Oats', size: '42 oz', price: 2.95 },
+  { name: 'Clover Valley Potato Chips', size: '8 oz', price: 2.25 },
+  { name: 'Clover Valley Nacho Tortilla Chips', size: '9.75 oz', price: 2.50 },
+  { name: 'Lay’s Classic Potato Chips', size: '8 oz', price: 4.50 },
+  { name: 'Doritos Nacho Cheese', size: '9.25 oz', price: 5.50 },
+  { name: 'Clover Valley Baked Cheese Crackers', size: '12.4 oz', price: 2.50 },
+  { name: 'Clover Valley Creme Sandwich Cookies', size: '14.3 oz', price: 2.50 },
+  { name: 'Clover Valley Cola (2L)', size: '67.6 oz', price: 1.25 },
+  { name: 'Coca-Cola / Pepsi (2L)', size: '67.6 oz', price: 2.75 },
+  { name: 'Clover Valley Soda 12-Pack', size: '12 cans', price: 4.50 },
+  { name: 'Monster Energy (16 oz)', size: '16 oz', price: 2.65 },
+  { name: 'Gatorade (28 oz)', size: '28 oz', price: 1.65 },
+  { name: 'Clover Valley Purified Water 24-pk', size: '24 btls', price: 4.25 },
+  { name: 'Clover Valley Large Eggs (12 ct)', size: '12 eggs', price: 3.35 },
+  { name: 'Clover Valley Milk (1 gal)', size: '128 oz', price: 3.65 },
+  { name: 'Clover Valley Shredded Cheddar', size: '8 oz', price: 2.50 },
+  { name: 'Clover Valley White Bread', size: '20 oz', price: 1.50 },
+  { name: 'Clover Valley Creamy Peanut Butter', size: '16 oz', price: 2.00 },
+  { name: 'Clover Valley Mac & Cheese', size: '7.25 oz', price: 0.75 },
+  { name: 'Clover Valley Chunk Light Tuna', size: '5 oz', price: 1.00 },
+]
 
 const DOLLAR_TREE_STAPLES: { name: string; size: string; price: number }[] = [
   { name: 'Chunk Chicken Breast (canned)', size: '5 oz', price: 1.25 },
@@ -39,7 +65,7 @@ const DOLLAR_TREE_STAPLES: { name: string; size: string; price: number }[] = [
 
 type Draft = ReceiptItem & { keep: boolean }
 
-export function Prices({ tab = 'list' }: { tab?: 'list' | 'sandwich' }) {
+export function Prices({ tab = 'compare' }: { tab?: 'compare' | 'list' | 'sandwich' }) {
   const { priceBook, addPricePoints, deletePricePoint } = useStore()
   const ui = useUI()
   const [q, setQ] = useState('')
@@ -56,37 +82,39 @@ export function Prices({ tab = 'list' }: { tab?: 'list' | 'sandwich' }) {
   }, [priceBook, q, storeFilter])
 
   const hasDollarTree = useMemo(() => priceBook.some((p) => p.store === 'Dollar Tree'), [priceBook])
+  const hasDollarGeneral = useMemo(() => priceBook.some((p) => p.store === 'Dollar General'), [priceBook])
 
-  const loadDollarTree = () => {
+  const loadStoreStaples = (storeName: string, staples: { name: string; size: string; price: number }[]) => {
     const date = todayISO()
     const now = Date.now()
-    const existing = new Set(priceBook.filter((p) => p.store === 'Dollar Tree').map((p) => p.name.toLowerCase()))
-    const fresh: PricePoint[] = DOLLAR_TREE_STAPLES
+    const existing = new Set(priceBook.filter((p) => p.store === storeName).map((p) => p.name.toLowerCase()))
+    const fresh: PricePoint[] = staples
       .filter((x) => !existing.has(x.name.toLowerCase()))
-      .map((x) => ({ id: uid(), name: x.name, store: 'Dollar Tree', price: x.price, size: x.size, date, from: 'manual', createdAt: now }))
+      .map((x) => ({ id: uid(), name: x.name, store: storeName, price: x.price, size: x.size, date, from: 'manual', createdAt: now }))
     if (!fresh.length) {
-      ui.toast('Dollar Tree staples are already in your price list.')
+      ui.toast(`${storeName} staples are already in your price list.`)
       return
     }
     addPricePoints(fresh)
-    setStoreFilter('Dollar Tree')
-    ui.toast(`Added ${fresh.length} Dollar Tree prices!`)
+    setStoreFilter(storeName)
+    ui.toast(`Added ${fresh.length} ${storeName} prices!`)
   }
 
   return (
     <div className="page prices">
       <header className="page-head">
-        <span className="kicker">Groceries</span>
-        <h1 className="display">My Prices</h1>
-        <p className="dek">What you actually pay, from your receipts. Recipe costs use these first, so a clipping shows what it costs <i>you</i>.</p>
+        <span className="kicker">Price guide · groceries & snacks</span>
+        <h1 className="display">Price Guide</h1>
+        <p className="dek">Compare store-brand vs. name-brand prices across stores, see who’s cheapest before you shop, and track your own receipts.</p>
       </header>
 
-      <nav className="subtabs" aria-label="My Prices sections">
-        <a href="#/prices" className={tab === 'list' ? 'active' : ''}>Prices</a>
+      <nav className="subtabs" aria-label="Price Guide sections">
+        <a href="#/prices" className={tab === 'compare' ? 'active' : ''}>Compare stores</a>
+        <a href="#/prices/list" className={tab === 'list' ? 'active' : ''}>My receipts & prices</a>
         <a href="#/prices/sandwich" className={tab === 'sandwich' ? 'active' : ''}>Sandwich math</a>
       </nav>
 
-      {tab === 'sandwich' ? <SandwichMath /> : <>
+      {tab === 'compare' ? <CompareStores /> : tab === 'sandwich' ? <SandwichMath /> : <>
 
       <ReceiptScanner
         onSave={(points) => {
@@ -105,7 +133,10 @@ export function Prices({ tab = 'list' }: { tab?: 'list' | 'sandwich' }) {
         <input className="input search" placeholder="Search prices" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn ghost" onClick={() => setAdding(!adding)}>+ Add a price</button>
         {!hasDollarTree && (
-          <button className="btn ghost" onClick={loadDollarTree}>+ Load Dollar Tree $1.25 prices</button>
+          <button className="btn ghost" onClick={() => loadStoreStaples('Dollar Tree', DOLLAR_TREE_STAPLES)}>+ Load Dollar Tree</button>
+        )}
+        {!hasDollarGeneral && (
+          <button className="btn ghost" onClick={() => loadStoreStaples('Dollar General', DOLLAR_GENERAL_STAPLES)}>+ Load Dollar General</button>
         )}
       </div>
 

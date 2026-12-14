@@ -1240,3 +1240,77 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .bb-card-head { padding: 16px; }
   .bb-banner { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- Price Guide / Compare Stores ---------- */
+.compare-wrap { display: grid; gap: 18px; }
+.store-index {
+  border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--paper-2); padding: 16px 18px; box-shadow: var(--shadow);
+  display: grid; gap: 12px;
+}
+.si-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.si-head .section-title { margin: 2px 0 0; }
+.si-bars { display: grid; gap: 7px; }
+.si-row {
+  display: grid; grid-template-columns: 118px minmax(0, 1fr) 74px; align-items: center; gap: 10px;
+  padding: 5px 8px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+  text-align: left; transition: background 0.15s, border-color 0.15s;
+}
+.si-row:hover { background: var(--paper); }
+.si-row.active { background: var(--paper); border-color: var(--accent); }
+.si-store { font-size: 0.85rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-track { height: 10px; border-radius: 999px; background: var(--rule); overflow: hidden; display: block; }
+.si-fill { display: block; height: 100%; border-radius: 999px; background: var(--mustard); transition: width 0.25s ease; }
+.si-fill.low { background: var(--sage); }
+.si-fill.high { background: var(--accent); }
+.si-mult { font-size: 0.78rem; font-weight: 700; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.si-mult.low { color: var(--good-fg); }
+.si-mult.high { color: var(--accent); }
+
+.cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.cmp-card {
+  border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--paper-2); padding: 16px 18px; box-shadow: var(--shadow);
+  display: grid; gap: 12px; align-content: start;
+}
+.cmp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.cmp-title { font-size: 1.06rem; line-height: 1.2; margin-top: 2px; }
+.cmp-save {
+  flex: none; display: flex; flex-direction: column; align-items: flex-end;
+  padding: 4px 10px; border-radius: 10px;
+  background: var(--good-bg); color: var(--good-fg);
+  font-size: 0.82rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums;
+}
+.cmp-save small { font-size: 0.68rem; font-weight: 600; opacity: 0.9; }
+.cmp-summary {
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 7px 10px; border-radius: 10px; background: var(--paper); font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-win { color: var(--good-fg); }
+.cmp-lose { color: var(--bad-fg); }
+.cmp-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.cmp-bars li { display: grid; gap: 4px; }
+.cb-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 0.82rem; }
+.cb-store { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.cb-store b { color: var(--ink); font-size: 0.84rem; }
+.cb-prod { color: var(--ink-2); font-size: 0.78rem; }
+.cb-tag {
+  font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 1px 6px; border-radius: 999px;
+}
+.cb-tag.store { background: var(--warn-bg); color: var(--warn-fg); }
+.cb-tag.mine { background: var(--good-bg); color: var(--good-fg); }
+.cb-price { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.cb-price b { font-size: 0.88rem; color: var(--ink); }
+.cb-price small { font-size: 0.69rem; color: var(--muted); white-space: nowrap; }
+.cmp-bars li.best .cb-price b { color: var(--good-fg); }
+.cmp-bars li.worst .cb-price b { color: var(--accent); }
+.cb-track { height: 7px; border-radius: 999px; background: var(--rule); overflow: hidden; }
+.cb-fill { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--ink-2) 55%, var(--rule)); transition: width 0.2s ease; }
+.cmp-bars li.best .cb-fill { background: var(--sage); }
+.cmp-bars li.worst .cb-fill { background: var(--accent); }
+@media (max-width: 720px) {
+  .si-row { grid-template-columns: 98px minmax(0, 1fr) 62px; gap: 8px; }
+  .cmp-grid { grid-template-columns: 1fr; }
+}

@@ -32,7 +32,7 @@ const NAV = [
   { id: 'ideas', label: 'Clippings', icon: <IconClip /> },
   { id: 'bowls', label: 'Bowls', icon: null },
   { id: 'menus', label: 'Lean List', icon: <IconList /> },
-  { id: 'prices', label: 'My Prices', icon: null },
+  { id: 'prices', label: 'Prices', icon: null },
   { id: 'settings', label: 'Settings', icon: <IconSettings /> },
 ]
 // Phone tab bar: Today, Recipes, +, Book, Clippings, Lean List.
@@ -114,7 +114,7 @@ function Shell() {
   else if (section === 'recipes' || section === 'budget') screen = <BudgetRecipes />
   else if (section === 'menus') screen = <Menus key={sub ?? 'lean'} mode={sub === 'cheap' ? 'cheap' : sub === 'saved' ? 'saved' : 'lean'} />
   else if (section === 'settings') screen = <Settings />
-  else if (section === 'prices') screen = <Prices key={sub ?? 'list'} tab={sub === 'sandwich' ? 'sandwich' : 'list'} />
+  else if (section === 'prices') screen = <Prices key={sub ?? 'compare'} tab={sub === 'sandwich' ? 'sandwich' : sub === 'list' ? 'list' : 'compare'} />
   else if (section === 'bowls') screen = <Bowls />
   else screen = <Today />
 

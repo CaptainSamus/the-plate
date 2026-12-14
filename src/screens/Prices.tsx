@@ -14,7 +14,28 @@ import { makeLabel } from '../lib/label'
 import type { LabelNutrition } from '../types'
 import { SandwichMath } from './SandwichMath'
 
-const STORES = ['Food Lion', 'Kroger', 'Harris Teeter', 'Walmart', 'Sam’s Club']
+const STORES = ['Food Lion', 'Dollar Tree', 'Kroger', 'Harris Teeter', 'Walmart', 'Sam’s Club']
+
+const DOLLAR_TREE_STAPLES: { name: string; size: string; price: number }[] = [
+  { name: 'Chunk Chicken Breast (canned)', size: '5 oz', price: 1.25 },
+  { name: 'StarKist Chunk Light Tuna', size: '5 oz', price: 1.25 },
+  { name: 'Long-Grain White Rice', size: '32 oz', price: 1.25 },
+  { name: 'Black Beans (canned)', size: '15.5 oz', price: 1.25 },
+  { name: 'Chickpeas (canned)', size: '15 oz', price: 1.25 },
+  { name: 'Frozen Broccoli Florets', size: '12 oz', price: 1.25 },
+  { name: 'Frozen Sweet Corn', size: '12 oz', price: 1.25 },
+  { name: 'Frozen Mixed Vegetables', size: '12 oz', price: 1.25 },
+  { name: 'Penne / Spaghetti Pasta', size: '16 oz', price: 1.25 },
+  { name: 'Marinara Pasta Sauce', size: '24 oz', price: 1.25 },
+  { name: 'Diced Tomatoes (canned)', size: '14.5 oz', price: 1.25 },
+  { name: 'Chunky Salsa', size: '16 oz', price: 1.25 },
+  { name: 'Flour Tortillas (8 ct)', size: '11.5 oz', price: 1.25 },
+  { name: 'Old-Fashioned Rolled Oats', size: '18 oz', price: 1.25 },
+  { name: 'Peanut Butter', size: '12 oz', price: 1.25 },
+  { name: 'Soy Sauce', size: '15 oz', price: 1.25 },
+  { name: 'Honey', size: '12 oz', price: 1.25 },
+  { name: 'Shredded Cheddar Cheese (Plus)', size: '8 oz', price: 3.00 },
+]
 
 type Draft = ReceiptItem & { keep: boolean }
 
@@ -33,6 +54,24 @@ export function Prices({ tab = 'list' }: { tab?: 'list' | 'sandwich' }) {
       .filter((p) => !needle || (p.name + ' ' + (p.receiptText ?? '')).toLowerCase().includes(needle))
       .sort((a, b) => a.name.localeCompare(b.name) || b.date.localeCompare(a.date))
   }, [priceBook, q, storeFilter])
+
+  const hasDollarTree = useMemo(() => priceBook.some((p) => p.store === 'Dollar Tree'), [priceBook])
+
+  const loadDollarTree = () => {
+    const date = todayISO()
+    const now = Date.now()
+    const existing = new Set(priceBook.filter((p) => p.store === 'Dollar Tree').map((p) => p.name.toLowerCase()))
+    const fresh: PricePoint[] = DOLLAR_TREE_STAPLES
+      .filter((x) => !existing.has(x.name.toLowerCase()))
+      .map((x) => ({ id: uid(), name: x.name, store: 'Dollar Tree', price: x.price, size: x.size, date, from: 'manual', createdAt: now }))
+    if (!fresh.length) {
+      ui.toast('Dollar Tree staples are already in your price list.')
+      return
+    }
+    addPricePoints(fresh)
+    setStoreFilter('Dollar Tree')
+    ui.toast(`Added ${fresh.length} Dollar Tree prices!`)
+  }
 
   return (
     <div className="page prices">
@@ -65,6 +104,9 @@ export function Prices({ tab = 'list' }: { tab?: 'list' | 'sandwich' }) {
         </div>
         <input className="input search" placeholder="Search prices" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn ghost" onClick={() => setAdding(!adding)}>+ Add a price</button>
+        {!hasDollarTree && (
+          <button className="btn ghost" onClick={loadDollarTree}>+ Load Dollar Tree $1.25 prices</button>
+        )}
       </div>
 
       {adding && (

@@ -26,9 +26,10 @@ export const CHAIN_MATCH: Record<string, RegExp> = {
   pandaexpress: /panda express/i,
   firehousesubs: /firehouse subs/i,
   jamba: /\bjamba\b/i,
+  dollartree: /dollar tree/i,
 }
 
-const NAME_REGEX = 'chipotle|cava|sweetgreen|chick-fil-a|mcdonald|wendy|subway|jersey mike|panera|starbucks|dunkin|sheetz|roots natural|ihop|burger king|popeyes|kfc|kentucky fried chicken|panda express|firehouse subs|jamba'
+const NAME_REGEX = 'chipotle|cava|sweetgreen|chick-fil-a|mcdonald|wendy|subway|jersey mike|panera|starbucks|dunkin|sheetz|roots natural|ihop|burger king|popeyes|kfc|kentucky fried chicken|panda express|firehouse subs|jamba|dollar tree'
 
 export async function lookupZip(zip: string): Promise<{ lat: number; lon: number; label: string }> {
   const res = await fetch(`https://api.zippopotam.us/us/${encodeURIComponent(zip)}`)
@@ -101,6 +102,8 @@ export async function findNearby(zip: string, radiusMi: number): Promise<SavedLo
   nwr["amenity"="fuel"]["brand"~"^Sheetz",i];
   nwr["shop"="convenience"]["brand"~"^Sheetz",i];
   nwr["shop"="supermarket"]["brand"~"^Food Lion",i];
+  nwr["shop"="variety_store"]["brand"~"Dollar Tree",i];
+  nwr["shop"="variety_store"]["name"~"Dollar Tree",i];
   nwr["amenity"~"^(fast_food|restaurant|cafe)$"][!"brand"]["name"~"${NAME_REGEX}",i];
 );
 out center tags;`

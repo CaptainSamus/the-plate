@@ -51,21 +51,58 @@ export interface Auth {
 export const AuthCtx = createContext<Auth>({ checking: false, user: null })
 export const useAuth = () => useContext(AuthCtx)
 
+/** Reads any cached Supabase user from localStorage so returning users don't block on a slow token refresh. */
+function readCachedUser(): User | null {
+  if (!URL_) return null
+  try {
+    const ref = new URL(URL_).hostname.split('.')[0]
+    const raw = localStorage.getItem(`sb-${ref}-auth-token`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { user?: User }
+    return parsed?.user?.id ? parsed.user : null
+  } catch {
+    return null
+  }
+}
+
 export function useAuthState(): Auth {
-  const [state, setState] = useState<Auth>({ checking: accountsEnabled, user: null })
+  const [state, setState] = useState<Auth>(() => {
+    if (!accountsEnabled) return { checking: false, user: null }
+    // If returning from Google OAuth (?code=), wait for PKCE exchange.
+    if (new URLSearchParams(location.search).has('code')) return { checking: true, user: null }
+    const cached = readCachedUser()
+    return cached ? { checking: false, user: cached } : { checking: true, user: null }
+  })
   useEffect(() => {
     if (!supabase) return
-    const apply = (s: Session | null) => setState({ checking: false, user: s?.user ?? null })
-    supabase.auth.getSession().then(({ data }) => {
-      apply(data.session)
-      // Tidy the ?code=… left behind by the Google redirect.
-      if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', location.pathname + location.hash)
-    })
+    let settled = false
+    const apply = (s: Session | null) => {
+      settled = true
+      setState((prev) => (prev.user?.id === s?.user?.id && !prev.checking ? prev : { checking: false, user: s?.user ?? null }))
+    }
+    // Never hang indefinitely on "Opening your book…" if Supabase is slow or offline.
+    const timer = window.setTimeout(() => {
+      if (!settled) setState((prev) => (prev.checking ? { ...prev, checking: false } : prev))
+    }, 3500)
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        apply(data.session)
+        // Tidy the ?code=… left behind by the Google redirect.
+        if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', location.pathname + location.hash)
+      })
+      .catch(() => {
+        if (!settled) setState((prev) => (prev.checking ? { ...prev, checking: false } : prev))
+      })
+      .finally(() => window.clearTimeout(timer))
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       // Ignore token refreshes for the same person so the app doesn't remount.
-      setState((prev) => (prev.user?.id === s?.user?.id && !prev.checking ? prev : { checking: false, user: s?.user ?? null }))
+      apply(s)
     })
-    return () => data.subscription.unsubscribe()
+    return () => {
+      window.clearTimeout(timer)
+      data.subscription.unsubscribe()
+    }
   }, [])
   return state
 }

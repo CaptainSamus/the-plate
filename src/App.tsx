@@ -171,8 +171,8 @@ function Shell() {
 export default function App() {
   const auth = useAuthState()
   useTheme() // keeps the theme right on the sign-in page too
-  if (accountsEnabled && auth.checking) return <p className="muted center" style={{ paddingTop: '30vh' }}>Opening your book…</p>
-  if (accountsEnabled && !auth.user) return <SignIn />
+  if (accountsEnabled && auth.checking && !auth.offline) return <p className="muted center" style={{ paddingTop: '30vh' }}>Opening your book…</p>
+  if (accountsEnabled && !auth.user && !auth.offline) return <SignIn onOffline={auth.enterOffline} />
   return (
     <AuthCtx.Provider value={auth}>
       {/* A new account gets a fresh store, so nobody sees anyone else's book. */}

@@ -28,8 +28,17 @@ export async function signInWithGoogle() {
   if (error) throw error
 }
 
+let explicitSignOut = false
+const OFFLINE_KEY = 'plate:offline-mode'
+
 export async function signOut() {
-  await supabase?.auth.signOut()
+  explicitSignOut = true
+  try { localStorage.removeItem(OFFLINE_KEY) } catch { /* ignore */ }
+  await supabase?.auth.signOut().catch(() => undefined)
+}
+
+export function readOfflineMode(): boolean {
+  try { return localStorage.getItem(OFFLINE_KEY) === '1' } catch { return false }
 }
 
 /** Headers for our own /api routes: proves who is asking, so strangers can't spend the API credits. */
@@ -46,9 +55,12 @@ export interface Auth {
   /** True until we know whether someone is signed in. */
   checking: boolean
   user: User | null
+  /** True when the user chose to keep using the app offline (e.g. while Supabase is paused/unreachable). */
+  offline: boolean
+  enterOffline: () => void
 }
 
-export const AuthCtx = createContext<Auth>({ checking: false, user: null })
+export const AuthCtx = createContext<Auth>({ checking: false, user: null, offline: false, enterOffline: () => {} })
 export const useAuth = () => useContext(AuthCtx)
 
 /** Reads any cached Supabase user from localStorage so returning users don't block on a slow token refresh. */
@@ -66,28 +78,45 @@ function readCachedUser(): User | null {
 }
 
 export function useAuthState(): Auth {
-  const [state, setState] = useState<Auth>(() => {
+  const [offline, setOffline] = useState<boolean>(() => readOfflineMode())
+  const [state, setState] = useState<{ checking: boolean; user: User | null }>(() => {
     if (!accountsEnabled) return { checking: false, user: null }
     // If returning from Google OAuth (?code=), wait for PKCE exchange.
     if (new URLSearchParams(location.search).has('code')) return { checking: true, user: null }
     const cached = readCachedUser()
     return cached ? { checking: false, user: cached } : { checking: true, user: null }
   })
+
+  const enterOffline = () => {
+    try { localStorage.setItem(OFFLINE_KEY, '1') } catch { /* ignore */ }
+    setOffline(true)
+  }
+
   useEffect(() => {
     if (!supabase) return
     let settled = false
-    const apply = (s: Session | null) => {
+    const applySession = (s: Session | null, allowSignOut: boolean) => {
       settled = true
-      setState((prev) => (prev.user?.id === s?.user?.id && !prev.checking ? prev : { checking: false, user: s?.user ?? null }))
+      if (s?.user) {
+        try { localStorage.removeItem(OFFLINE_KEY) } catch { /* ignore */ }
+        setOffline(false)
+        setState((prev) => (prev.user?.id === s.user.id && !prev.checking ? prev : { checking: false, user: s.user }))
+        return
+      }
+      // Don't kick a cached user out to the Sign In screen if Supabase is unreachable / paused.
+      setState((prev) => {
+        if (prev.user && !allowSignOut) return { checking: false, user: prev.user }
+        return { checking: false, user: null }
+      })
     }
     // Never hang indefinitely on "Opening your book…" if Supabase is slow or offline.
     const timer = window.setTimeout(() => {
       if (!settled) setState((prev) => (prev.checking ? { ...prev, checking: false } : prev))
-    }, 3500)
+    }, 3000)
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        apply(data.session)
+        applySession(data.session, false)
         // Tidy the ?code=… left behind by the Google redirect.
         if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', location.pathname + location.hash)
       })
@@ -95,14 +124,15 @@ export function useAuthState(): Auth {
         if (!settled) setState((prev) => (prev.checking ? { ...prev, checking: false } : prev))
       })
       .finally(() => window.clearTimeout(timer))
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
-      // Ignore token refreshes for the same person so the app doesn't remount.
-      apply(s)
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      const signedOut = event === 'SIGNED_OUT' && explicitSignOut
+      if (signedOut) explicitSignOut = false
+      applySession(s, signedOut)
     })
     return () => {
       window.clearTimeout(timer)
       data.subscription.unsubscribe()
     }
   }, [])
-  return state
+  return { ...state, offline, enterOffline }
 }

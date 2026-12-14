@@ -12,7 +12,7 @@ function GoogleMark() {
   )
 }
 
-export function SignIn() {
+export function SignIn({ onOffline }: { onOffline?: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const go = async () => {
@@ -37,6 +37,11 @@ export function SignIn() {
         <button className="btn google-btn" onClick={go} disabled={busy}>
           <GoogleMark /> {busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
+        {onOffline && (
+          <button className="btn ghost" onClick={onOffline} style={{ width: '100%' }}>
+            Continue offline on this device
+          </button>
+        )}
         {err && <p className="error small">{err}</p>}
         <p className="muted small">Your meals, clippings and prices are private to your account.</p>
       </div>

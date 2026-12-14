@@ -27,6 +27,33 @@ function fmtUnit(o: OfferRow): string | null {
   return `${money(o.unitPrice)}/${u}`
 }
 
+/** Whole-word phrase match so "milk" never pulls in "milky way" and "cream" doesn't match "creamy". */
+function hasPhrase(hay: string, phrase: string): boolean {
+  const esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`\\b${esc}\\b`, 'i').test(hay)
+}
+
+/** Scores how well a Price Guide item matches a search query (0 = no match, higher = better). */
+function searchScore(item: GuideItem, offers: OfferRow[], needle: string): number {
+  const words = needle.split(/\s+/).filter(Boolean)
+  if (!words.length) return 1
+  const title = item.name.toLowerCase()
+  const cat = item.category.toLowerCase()
+  const offerText = offers.map((o) => `${o.store} ${o.product}`).join(' ').toLowerCase()
+  const all = `${title} ${cat} ${offerText}`
+
+  // Every search word must appear somewhere in the item or its offers.
+  if (!words.every((w) => all.includes(w))) return 0
+
+  let score = 1
+  if (hasPhrase(title, needle)) score += 100
+  else if (words.every((w) => hasPhrase(title, w))) score += 80
+  else if (title.includes(needle)) score += 40
+  else if (words.every((w) => hasPhrase(offerText, w))) score += 30
+  else if (cat.includes(needle)) score += 20
+  return score
+}
+
 export function CompareStores() {
   const { priceBook, saved, toggleSaved } = useStore()
   const ui = useUI()
@@ -61,7 +88,8 @@ export function CompareStores() {
       const mine: OfferRow[] = []
       for (const p of priceBook) {
         const hay = (p.name + ' ' + (p.receiptText ?? '')).toLowerCase()
-        if (!item.match.some((kw) => hay.includes(kw))) continue
+        if (item.exclude?.some((bad) => hasPhrase(hay, bad))) continue
+        if (!item.match.some((kw) => hasPhrase(hay, kw))) continue
         const oz = toOunces(p.size)
         mine.push({
           store: p.store as OfferRow['store'],
@@ -128,28 +156,27 @@ export function CompareStores() {
         })
         const min = sorted[0]
         const max = sorted[sorted.length - 1]
-        const spread = min && max ? Math.round((max.price - min.price) * 100) / 100 : 0
-        const pct = min && max && max.price > 0 ? Math.round(((max.price - min.price) / max.price) * 100) : 0
-        return { item, offers: sorted, min, max, spread, pct }
+        const minVal = metric === 'unit' ? (min?.unitPrice ?? min?.price ?? 0) : (min?.price ?? 0)
+        const maxVal = metric === 'unit' ? (max?.unitPrice ?? max?.price ?? 0) : (max?.price ?? 0)
+        const spread = min && max ? Math.round((maxVal - minVal) * 100) / 100 : 0
+        const pct = min && max && maxVal > 0 ? Math.round(((maxVal - minVal) / maxVal) * 100) : 0
+        const relevance = needle ? searchScore(item, sorted, needle) : 1
+        return { item, offers: sorted, min, max, spread, pct, relevance }
       })
-      .filter(({ item, offers }) => {
-        if (!offers.length) return false
+      .filter(({ item, offers, relevance }) => {
+        if (!offers.length || relevance === 0) return false
         if (onlyFavs && !offers.some((o) => favSet.has(favKey(item.id, o.store, o.product)))) return false
         if (storeFilter && !offers.some((o) => o.store === storeFilter)) return false
-        if (!needle) return true
-        return (
-          item.name.toLowerCase().includes(needle) ||
-          item.category.toLowerCase().includes(needle) ||
-          offers.some(
-            (o) =>
-              o.product.toLowerCase().includes(needle) ||
-              o.store.toLowerCase().includes(needle),
-          )
-        )
+        return true
       })
       .sort((a, b) => {
+        if (needle && b.relevance !== a.relevance) return b.relevance - a.relevance
         if (sort === 'pct') return b.pct - a.pct || b.spread - a.spread
-        if (sort === 'cheapest') return (a.min?.price ?? 999) - (b.min?.price ?? 999)
+        if (sort === 'cheapest') {
+          const av = metric === 'unit' ? (a.min?.unitPrice ?? 999) : (a.min?.price ?? 999)
+          const bv = metric === 'unit' ? (b.min?.unitPrice ?? 999) : (b.min?.price ?? 999)
+          return av - bv
+        }
         return b.spread - a.spread
       })
   }, [enriched, cat, storeFilter, brandFilter, onlyFavs, favSet, metric, sort, q])
@@ -308,18 +335,22 @@ export function CompareStores() {
                     <span className="kicker">{item.category}</span>
                     <h3 className="cmp-title">{item.name}</h3>
                   </div>
-                  {spread >= 0.25 && (
+                  {spread >= 0.05 && (
                     <span className="cmp-save">
-                      Save {money(spread)}
-                      <small>{pct}% less</small>
+                      {metric === 'unit' ? `${pct}% less` : `Save ${money(spread)}`}
+                      <small>{metric === 'unit' ? `per ${min?.unit ?? 'oz'}` : `${pct}% less`}</small>
                     </span>
                   )}
                 </div>
 
                 {min && max && offers.length > 1 && (
                   <div className="cmp-summary">
-                    <span className="cmp-win">Cheapest: <b>{min.store}</b> ({money(min.price)})</span>
-                    <span className="cmp-lose">Priciest: <b>{max.store}</b> ({money(max.price)})</span>
+                    <span className="cmp-win">
+                      Cheapest: <b>{min.store}</b> ({metric === 'unit' && fmtUnit(min) ? fmtUnit(min) : money(min.price)})
+                    </span>
+                    <span className="cmp-lose">
+                      Priciest: <b>{max.store}</b> ({metric === 'unit' && fmtUnit(max) ? fmtUnit(max) : money(max.price)})
+                    </span>
                   </div>
                 )}
 
@@ -351,8 +382,17 @@ export function CompareStores() {
                             {o.mine && <span className="cb-tag mine">Your price</span>}
                           </span>
                           <span className="cb-price">
-                            <b>{money(o.price)}</b>
-                            <small>{o.size}{unitStr ? ` · ${unitStr}` : ''}</small>
+                            {metric === 'unit' && unitStr ? (
+                              <>
+                                <b>{unitStr}</b>
+                                <small>{money(o.price)} · {o.size}</small>
+                              </>
+                            ) : (
+                              <>
+                                <b>{money(o.price)}</b>
+                                <small>{o.size}{unitStr ? ` · ${unitStr}` : ''}</small>
+                              </>
+                            )}
                           </span>
                         </div>
                         <div className="cb-track">

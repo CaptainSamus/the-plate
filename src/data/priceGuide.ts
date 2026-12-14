@@ -36,8 +36,10 @@ export interface GuideItem {
   id: string
   name: string
   category: GuideCategory
-  /** Keywords used to also match items the user scanned/added in My Prices */
+  /** Strict phrases that must all match as whole words to merge a user's receipt item */
   match: string[]
+  /** Words that disqualify a receipt item from matching this card */
+  exclude?: string[]
   offers: StoreOffer[]
 }
 
@@ -205,7 +207,8 @@ export const PRICE_GUIDE: GuideItem[] = [
     id: 'soda-2l',
     name: '2-Liter Soda (Coke / Pepsi / Store)',
     category: 'Drinks',
-    match: ['2 liter', '2l', 'coca-cola', 'coke', 'pepsi', 'sprite', 'mountain dew', 'soda'],
+    match: ['2 liter', '2l soda', 'cola 2l', 'pepsi 2l', 'coke 2l'],
+    exclude: ['baking'],
     offers: [
       { store: 'Walmart', product: 'Sam’s Cola / Twist Up (2L)', price: 1.18, size: '67.6 oz', oz: 67.6, storeBrand: true },
       { store: 'Food Lion', product: 'Food Lion Cola / Citrus (2L)', price: 1.25, size: '67.6 oz', oz: 67.6, storeBrand: true },
@@ -343,7 +346,8 @@ export const PRICE_GUIDE: GuideItem[] = [
     id: 'eggs-dozen',
     name: 'Large Eggs (12 Count)',
     category: 'Dairy & Eggs',
-    match: ['eggs', 'dozen eggs', 'large eggs'],
+    match: ['dozen eggs', 'large eggs', 'eggs 12'],
+    exclude: ['white', 'noodle', 'hard-boiled', 'hard boiled', 'roll', 'bite', 'sandwich'],
     offers: [
       { store: 'Walmart', product: 'Great Value Large Eggs (12 ct)', price: 2.98, size: '12 eggs', oz: 12, unit: 'egg', storeBrand: true },
       { store: 'Food Lion', product: 'Food Lion Large Eggs (12 ct)', price: 3.19, size: '12 eggs', oz: 12, unit: 'egg', storeBrand: true },
@@ -357,7 +361,8 @@ export const PRICE_GUIDE: GuideItem[] = [
     id: 'milk-gallon',
     name: 'Milk (1 Gallon)',
     category: 'Dairy & Eggs',
-    match: ['milk', 'gallon milk', '2% milk', 'whole milk'],
+    match: ['gallon milk', '2% milk', 'whole milk', 'skim milk', '1% milk'],
+    exclude: ['chocolate', 'almond', 'oat', 'coconut', 'evaporated', 'condensed'],
     offers: [
       { store: 'Walmart', product: 'Great Value Milk (1 gal)', price: 2.98, size: '128 oz', oz: 128, storeBrand: true },
       { store: 'Food Lion', product: 'Food Lion Milk (1 gal)', price: 3.19, size: '128 oz', oz: 128, storeBrand: true },
@@ -371,7 +376,8 @@ export const PRICE_GUIDE: GuideItem[] = [
     id: 'shredded-cheddar',
     name: 'Shredded Cheddar Cheese (8 oz)',
     category: 'Dairy & Eggs',
-    match: ['cheddar', 'shredded cheese'],
+    match: ['shredded cheddar', 'shredded cheese'],
+    exclude: ['cracker', 'soup', 'broccoli', 'chips'],
     offers: [
       { store: 'Walmart', product: 'Great Value Shredded Cheddar', price: 2.22, size: '8 oz', oz: 8, storeBrand: true },
       { store: 'Food Lion', product: 'Food Lion Shredded Cheddar', price: 2.29, size: '8 oz', oz: 8, storeBrand: true },
@@ -380,6 +386,81 @@ export const PRICE_GUIDE: GuideItem[] = [
       { store: 'Dollar Tree', product: 'Shredded Cheddar (Plus cooler)', price: 3.00, size: '8 oz', oz: 8 },
       { store: 'Food Lion', product: 'Kraft / Sargento Shredded Cheddar', price: 4.19, size: '8 oz', oz: 8 },
       { store: 'Earth Fare', product: 'Organic Valley Shredded Cheddar', price: 5.99, size: '6 oz', oz: 6 },
+    ],
+  },
+  {
+    id: 'ice-cream',
+    name: 'Ice Cream (48 oz Tub)',
+    category: 'Dairy & Eggs',
+    match: ['ice cream', 'breyers', 'blue bunny', 'ben & jerry'],
+    offers: [
+      { store: 'Dollar Tree', product: 'Pint Ice Cream (Plus freezer)', price: 1.25, size: '16 oz', oz: 16, storeBrand: true, note: 'Smaller pint size' },
+      { store: 'Walmart', product: 'Great Value Ice Cream (48 oz)', price: 2.97, size: '48 oz', oz: 48, storeBrand: true },
+      { store: 'Food Lion', product: 'Food Lion Ice Cream (48 oz)', price: 3.19, size: '48 oz', oz: 48, storeBrand: true },
+      { store: 'Kroger', product: 'Kroger Deluxe Ice Cream (48 oz)', price: 3.29, size: '48 oz', oz: 48, storeBrand: true },
+      { store: 'Dollar General', product: 'Clover Valley Ice Cream (48 oz)', price: 3.50, size: '48 oz', oz: 48, storeBrand: true },
+      { store: 'Food Lion', product: 'Breyers / Edy’s Ice Cream (48 oz)', price: 5.49, size: '48 oz', oz: 48 },
+      { store: 'Harris Teeter', product: 'Breyers / Blue Bunny (48 oz)', price: 5.99, size: '48 oz', oz: 48 },
+      { store: 'Earth Fare', product: 'Alden’s Organic Ice Cream (48 oz)', price: 8.99, size: '48 oz', oz: 48 },
+    ],
+  },
+  {
+    id: 'sour-cream',
+    name: 'Sour Cream (16 oz Tub)',
+    category: 'Dairy & Eggs',
+    match: ['sour cream', 'daisy sour cream'],
+    offers: [
+      { store: 'Walmart', product: 'Great Value Sour Cream', price: 1.97, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Food Lion', product: 'Food Lion Sour Cream', price: 1.99, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Kroger', product: 'Kroger Sour Cream', price: 2.19, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Dollar General', product: 'Clover Valley Sour Cream', price: 2.25, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Food Lion', product: 'Daisy Sour Cream', price: 2.99, size: '16 oz', oz: 16 },
+      { store: 'Harris Teeter', product: 'Daisy Sour Cream', price: 3.29, size: '16 oz', oz: 16 },
+      { store: 'Earth Fare', product: 'Organic Valley Sour Cream', price: 4.99, size: '16 oz', oz: 16 },
+    ],
+  },
+  {
+    id: 'cream-cheese',
+    name: 'Cream Cheese (8 oz Block)',
+    category: 'Dairy & Eggs',
+    match: ['cream cheese', 'philadelphia cream cheese'],
+    offers: [
+      { store: 'Walmart', product: 'Great Value Cream Cheese', price: 1.48, size: '8 oz', oz: 8, storeBrand: true },
+      { store: 'Food Lion', product: 'Food Lion Cream Cheese', price: 1.59, size: '8 oz', oz: 8, storeBrand: true },
+      { store: 'Kroger', product: 'Kroger Cream Cheese', price: 1.79, size: '8 oz', oz: 8, storeBrand: true },
+      { store: 'Dollar General', product: 'Clover Valley Cream Cheese', price: 1.85, size: '8 oz', oz: 8, storeBrand: true },
+      { store: 'Food Lion', product: 'Philadelphia Cream Cheese', price: 3.49, size: '8 oz', oz: 8 },
+      { store: 'Harris Teeter', product: 'Philadelphia Cream Cheese', price: 3.99, size: '8 oz', oz: 8 },
+      { store: 'Earth Fare', product: 'Organic Valley Cream Cheese', price: 4.99, size: '8 oz', oz: 8 },
+    ],
+  },
+  {
+    id: 'greek-yogurt',
+    name: 'Greek Yogurt (32 oz Tub)',
+    category: 'Dairy & Eggs',
+    match: ['greek yogurt', 'chobani', 'oikos', 'fage'],
+    offers: [
+      { store: 'Walmart', product: 'Great Value Plain Greek Yogurt', price: 3.54, size: '32 oz', oz: 32, storeBrand: true },
+      { store: 'Food Lion', product: 'Food Lion Plain Greek Yogurt', price: 3.79, size: '32 oz', oz: 32, storeBrand: true },
+      { store: 'Kroger', product: 'Kroger Plain Greek Yogurt', price: 3.99, size: '32 oz', oz: 32, storeBrand: true },
+      { store: 'Food Lion', product: 'Chobani / Oikos Greek Yogurt', price: 5.99, size: '32 oz', oz: 32 },
+      { store: 'Harris Teeter', product: 'Fage Total Greek Yogurt', price: 6.99, size: '32 oz', oz: 32 },
+      { store: 'Earth Fare', product: 'Stonyfield Organic Greek Yogurt', price: 7.99, size: '32 oz', oz: 32 },
+    ],
+  },
+  {
+    id: 'butter-sticks',
+    name: 'Butter (1 lb / 4 Sticks)',
+    category: 'Dairy & Eggs',
+    match: ['salted butter', 'unsalted butter', 'sweet cream butter', 'land o lakes'],
+    exclude: ['peanut', 'almond', 'apple', 'cookie'],
+    offers: [
+      { store: 'Walmart', product: 'Great Value Salted Butter', price: 3.98, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Food Lion', product: 'Food Lion Salted Butter', price: 4.19, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Kroger', product: 'Kroger Salted Butter', price: 4.29, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Dollar General', product: 'Clover Valley Butter', price: 4.50, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Food Lion', product: 'Land O Lakes Butter', price: 5.99, size: '16 oz', oz: 16 },
+      { store: 'Earth Fare', product: 'Kerrygold / Organic Grass-Fed Butter', price: 7.49, size: '16 oz', oz: 16 },
     ],
   },
 
@@ -416,15 +497,16 @@ export const PRICE_GUIDE: GuideItem[] = [
   },
   {
     id: 'peanut-butter',
-    name: 'Creamy Peanut Butter (16 oz)',
+    name: 'Peanut Butter (16 oz Jar)',
     category: 'Pantry & Frozen',
-    match: ['peanut butter', 'jif', 'skippy'],
+    match: ['peanut butter', 'jif peanut', 'skippy peanut'],
+    exclude: ['cup', 'cookie', 'cracker', 'bar', 'cereal'],
     offers: [
-      { store: 'Dollar Tree', product: 'Creamy Peanut Butter jar', price: 1.25, size: '12 oz', oz: 12, storeBrand: true },
-      { store: 'Walmart', product: 'Great Value Creamy Peanut Butter', price: 1.84, size: '16 oz', oz: 16, storeBrand: true },
-      { store: 'Food Lion', product: 'Food Lion Creamy Peanut Butter', price: 1.99, size: '16 oz', oz: 16, storeBrand: true },
-      { store: 'Dollar General', product: 'Clover Valley Creamy Peanut Butter', price: 2.00, size: '16 oz', oz: 16, storeBrand: true },
-      { store: 'Food Lion', product: 'Jif Creamy Peanut Butter', price: 3.49, size: '16 oz', oz: 16 },
+      { store: 'Dollar Tree', product: 'Peanut Butter jar', price: 1.25, size: '12 oz', oz: 12, storeBrand: true },
+      { store: 'Walmart', product: 'Great Value Peanut Butter', price: 1.84, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Food Lion', product: 'Food Lion Peanut Butter', price: 1.99, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Dollar General', product: 'Clover Valley Peanut Butter', price: 2.00, size: '16 oz', oz: 16, storeBrand: true },
+      { store: 'Food Lion', product: 'Jif Peanut Butter', price: 3.49, size: '16 oz', oz: 16 },
       { store: 'Earth Fare', product: 'Santa Cruz Organic Peanut Butter', price: 6.49, size: '16 oz', oz: 16 },
     ],
   },
